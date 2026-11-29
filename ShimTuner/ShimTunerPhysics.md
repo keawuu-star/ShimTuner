@@ -1,3 +1,8 @@
+> **本目录项目状态：长期闲置。** 拟合曲线优化方向暂未确定，相关功能暂缓；
+> 详见 [`STATUS.md`](STATUS.md)。
+>
+> 注意：此说明仅针对 `ShimTuner/` 子目录；FlowSolver / DeflectionSolver 工具仍可运行。
+
 # 锥形阀片系数理论: Tapered Shim Factor Theory
 ## 单片阀片 One Shim
 一片阀片的基本几何结构是: 内径=a, 外径=b, 厚度=t, 的环形薄板

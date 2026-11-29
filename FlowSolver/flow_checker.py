@@ -61,7 +61,7 @@ class FlowCheckerApp:
 
     def __init__(self, root: tk.Tk):
         self.root = root
-        root.title("FlowSolver Lite（长期闲置 / 拟合曲线优化暂缓） — 单点 + 耦合迭代")
+        root.title("FlowSolver Lite — 单点 + 耦合迭代")
         root.geometry("1340x840")
         root.configure(bg=BG)
         self._after_id = None
