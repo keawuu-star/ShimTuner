@@ -52,7 +52,9 @@ class IterationSpec:
                  sector_scale: bool | None = None,
                  nl_tol: float = 1e-6,
                  valve_type: str = "mid",
-                 kernel: str = "layered2d"):
+                 kernel: str = "layered2d",
+                 flow_area_model: str = "min_normal",
+                 inner_edge_open: bool = False):
         self.alpha = float(alpha)
         self.tol_um = float(tol_um)
         self.max_iter = int(max_iter)
@@ -81,6 +83,11 @@ class IterationSpec:
         self.kernel = (kernel if kernel in
                        ("auto", "axisymmetric", "layered2d")
                        else "layered2d")
+        # 有效流通面积模型：min_normal（文档 §7.5）/ curtain（旧模型）
+        fam = str(flow_area_model or "min_normal").lower()
+        self.flow_area_model = (fam if fam in ("min_normal", "curtain")
+                                else "min_normal")
+        self.inner_edge_open = bool(inner_edge_open)
 
     def n_theta_eff(self) -> int:
         """分布载荷要分辨射流斑（σ≈w_port/2）：自动把 nθ 抬到 ≥48."""
@@ -98,7 +105,8 @@ class IterationSpec:
                     window_contrast=self.window_contrast,
                     sector_reduction=self.sector_reduction,
                     nl_tol=self.nl_tol, valve_type=self.valve_type,
-                    kernel=self.kernel)
+                    kernel=self.kernel, flow_area_model=self.flow_area_model,
+                    inner_edge_open=self.inner_edge_open)
 
 
 def sector_plan(piston, spec: IterationSpec):
@@ -274,9 +282,11 @@ def iterate_point(v_mps: float, piston, fluid, stack: LayeredStack,
     for it in range(1, spec.max_iter + 1):
         gap = cf.ArrayGap(r_shim, -w, h_deck_m=piston.h_deck_m())
         # 常通孔并联：总流量按压力自动拆分（常通孔几何固定、不随 w 变化）
-        res = cf.solve_split(Q, piston, fluid, gap, n_grid=spec.grid,
-                             C_d=spec.C_d, C_f=spec.C_f,
-                             force_area_m2=A_force)
+        res = cf.solve_split(
+            Q, piston, fluid, gap, n_grid=spec.grid,
+            C_d=spec.C_d, C_f=spec.C_f, force_area_m2=A_force,
+            flow_area_model=getattr(spec, "flow_area_model", "min_normal"),
+            inner_edge_open=getattr(spec, "inner_edge_open", False))
         stack.set_pressure(_pressure_fn(res, piston, p_back, spec))
         if spec.nl:
             # vK 非线性：从上一迭代位移场热启动，后续迭代单步载荷即可
@@ -317,9 +327,11 @@ def iterate_point(v_mps: float, piston, fluid, stack: LayeredStack,
 
     # 用收敛后的 w 再算一次流场作为最终结果
     gap = cf.ArrayGap(r_shim, -w, h_deck_m=piston.h_deck_m())
-    fin = cf.solve_split(Q, piston, fluid, gap, n_grid=spec.grid,
-                         C_d=spec.C_d, C_f=spec.C_f,
-                         force_area_m2=A_force)
+    fin = cf.solve_split(
+        Q, piston, fluid, gap, n_grid=spec.grid,
+        C_d=spec.C_d, C_f=spec.C_f, force_area_m2=A_force,
+        flow_area_model=getattr(spec, "flow_area_model", "min_normal"),
+        inner_edge_open=getattr(spec, "inner_edge_open", False))
     for h in hist:
         h.pop("_d_m", None)
         h.pop("_alpha", None)
@@ -351,7 +363,11 @@ def fv_curve(velocities, piston, fluid, layers_mm, spec: IterationSpec,
             Q_valve_m3s=pt["Q_m3s"], Q_rod_m3s=pt["Q_rod_m3s"],
             Q_main_m3s=fin.Q_m3s, Q_bypass_m3s=fin.Q_bypass_m3s,
             A_bypass_mm2=fin.A_bypass_m2 * 1e6,
-            F_N=fin.F_damper, dp_MPa=fin.dp_total / 1e6,
+            F_N=fin.F_damper, F_shaft_N=fin.F_shaft_N,
+            F_stack_N=fin.F_stack_N, C_sec_Ns_m=fin.C_sec_Ns_m,
+            A_flow_mm2=fin.A_flow_m2 * 1e6,
+            flow_section=fin.flow_section,
+            dp_MPa=fin.dp_total / 1e6,
             h_port_um=fin.h_port * 1e6, w_tip_um=float(pt["w"][-1]) * 1e6,
             p_jet_MPa=fin.p_jet / 1e6, A_th_mm2=fin.A_th * 1e6,
             iterations=pt["iterations"], residual_um=pt["residual_um"],

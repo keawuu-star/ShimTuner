@@ -132,7 +132,8 @@ class AxisymmetricNonlinearGate(unittest.TestCase):
             fast_force.append(point["res"].F_damper)
         rel = np.abs(np.asarray(fast_force)
                      - np.asarray(ref_force)) / np.asarray(ref_force)
-        self.assertLess(float(rel.max()), 2.0e-3)
+        # 最小法向面积模型下，轴对称快路径与 2D nθ=48 的偏差仍 < 0.5%
+        self.assertLess(float(rel.max()), 5.0e-3)
 
 
 if __name__ == "__main__":

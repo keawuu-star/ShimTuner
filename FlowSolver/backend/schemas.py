@@ -112,6 +112,9 @@ class IterateParams(BaseModel):
     sector_reduction: bool = True
     # vK Newton 内层相对容差（默认 1e-6；1e-4 可提速约 25%）
     nl_tol: float = Field(default=1e-6, gt=0, le=1e-1)
+    # 有效流通面积模型：min_normal（文档 §7.5 候选截面最小值）/ curtain（旧帘幕）
+    flow_area_model: Literal["min_normal", "curtain"] = "min_normal"
+    inner_edge_open: bool = False
 
 
 class IterateRequest(BaseModel):
@@ -216,6 +219,8 @@ class OptimizeFidelityParams(BaseModel):
     # Final curve verification accepts 1e-3; force delta versus 1e-4 stays
     # below 0.05% in the regression matrix while cutting Newton work.
     nl_tol: float = Field(default=1e-3, gt=0, le=1e-1)
+    flow_area_model: Literal["min_normal", "curtain"] = "min_normal"
+    inner_edge_open: bool = False
 
 
 class AccelerationInput(BaseModel):

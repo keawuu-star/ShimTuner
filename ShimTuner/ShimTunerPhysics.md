@@ -368,10 +368,13 @@ $$ g \ge 0,\qquad p_c \ge 0,\qquad g\cdot p_c = 0 $$
 给定挠度场 $w(r)$ 与总流量 $Q$（或活塞速度 $v$，$Q=A_{\text{eff}}v$），
 沿"窗口 → 截流面 → 径向间隙 → 外缘"求稳态压力场：
 
-1. **截流面积**（阀片底面与活塞面之间的帘幕面积）
+1. **有效流通面积**（文档 §7.5；默认 `min_normal`）
    $$ r_{\text{out}}=r_{\text{port}}+\tfrac12 d_{r,\text{port}},\qquad
       w_{\text{out}}=w_{\text{port}}\,\frac{r_{\text{out}}}{r_{\text{port}}} $$
-   $$ A_{\text{th}} = N\,w_{\text{out}}\,h(r_{\text{out}}),\qquad h(r)=h_{\text{deck}}+w(r) $$
+   $$ A_{\text{outer}}=N\,w_{\text{out}}\,h(r_{\text{out}}),\qquad
+A_{\text{side}}=2N\int_{r_{\text{in}}}^{r_{\text{out}}}\max[h(r),0]\,dr $$
+$$ A_{\text{th}}=\min\!\left(A_{\text{outer}},A_{\text{side}}\right)
+=A_{\text{flow}},\qquad h(r)=h_{\text{deck}}+w(r) $$
    $$ \Delta p_c = \frac{\rho Q^2}{2 C_d^2 A_{\text{th}}^2} $$
 2. **射流效应**
    $$ v_{\text{port}}=\frac{Q}{A_{\text{th}}},\quad
@@ -384,13 +387,15 @@ $$ g \ge 0,\qquad p_c \ge 0,\qquad g\cdot p_c = 0 $$
       \frac{dp}{dr}=-\frac{12\mu u}{h^2}+\rho u^2\left(\frac1r+\frac{h'}{h}\right),\quad
       p(r_{\text{out}})=p_{\text{back}} $$
    $$ p_{\text{up}}=p(r_{\text{out}})+\Delta p_c $$（积分从窗口外缘 $r_{\text{out}}$ 到外缘）
-4. **输出**：$F_{\text{damper}}=(p_{\text{up}}-p_{\text{back}})A_{\text{eff}}$，
+4. **输出**：区分 $F_{\text{stack}}=F_{\text{shim}}$（阀片局部流体力）与
+   $F_{\text{shaft}}=F_{\text{damper}}=(p_{\text{up}}-p_{\text{back}})A_{\text{eff}}$
+   （轴向阻尼力），并输出 $C_{\text{sec}}=F_{\text{shaft}}/v$。
    $F_{\text{shim}}=\int(p-p_{\text{back}})dA+F_{\text{jet}}$，损失分解（截流/黏性/惯性）、
    $Re$、告警。
 
 **默认活塞数据实测**（Ø46/Ø18，6×8 mm 窗口 @16 mm，$h_{\text{deck}}$=0.1 mm，
 幂律挠度场 0.15 mm，$\nu$=15 cSt）：$v$=0.25 m/s 时 $F\approx3.1$ kN、
-$\Delta p\approx1.15$ MPa、截流项占 **94%**、$p_{\text{jet}}\approx0.53$ MPa；
+$\Delta p\approx2.073$ MPa、截流项占 **97%**、$p_{\text{jet}}\approx0.983$ MPa；
 $v$=0.05 m/s 时截流 56%、黏性才同量级。数值自检覆盖：$Q\to0$ 极限、
 纯黏性环隙解析（相对差 $<10^{-7}$）、射流力公式、$F=\Delta p A_{\text{eff}}$、
 压力场边界与单调性、网格收敛（$<10^{-5}$）。
@@ -422,7 +427,7 @@ $KV_{100}$，因此开启黏度曲线时必须同时给 $KV_{100}$；输入 VI �
 "流道解 → 挠度解 → 修正"循环（固定松弛 $\alpha$ + 信赖域），默认 3 片堆叠
 （Ø18/42×0.25、Ø18/36×0.20、Ø18/30×0.20；第 1 片贴活塞、油压作用其底面）、$v=0.15$ m/s 时 **约 10 次迭代收敛**
 （残差 1.2 µm），得 $w_{\text{tip}}\approx-516$ µm、$h_{\text{port}}\approx370$ µm、
-$\Delta p\approx0.126$ MPa、$F\approx146$ N（层序修正 + 外侧帘幕：第 1 片贴活塞，油压作用于其底面）。Electron 桌面端（Flow Studio）的
+$\Delta p\approx0.137$ MPa、$F\approx193.5$ N（最小法向面积模型：第 1 片贴活塞，油压作用其底面）。Electron 桌面端（Flow Studio）的
 "耦合迭代"模式直接调用该接口；`npm run smoke` 与 `npm run smoke:iterate`
 均通过端到端冒烟。
 
@@ -489,7 +494,7 @@ $Q_{\text{mid}}$（活塞扫过相对体积），base-valve 模式取 $Q_{\text{
 默认几何 Ø46/Ø18：$A_p=1661.9$、$A_{\text{rod}}=254.5$、$A_{\text{eff}}=1407.4$ mm²，
 $v=0.25$ m/s 时 $Q_{\text{valve}}=351.9$ mL/s、$Q_{\text{rod}}=63.6$ mL/s；
 示例双分支（压缩 3 片 / 回弹 2 片薄堆叠）：
-$v=0.05/0.15/0.25$ m/s → 压缩 68.8/146.3/212.1 N，回弹 57.9/122.1/176.4 N。
+$v=0.05/0.15/0.25$ m/s → 压缩 81.5/193.5/287.2 N，回弹 69.1/162.5/239.9 N。
 
 **定常旁通孔（常通孔，已实现）**：除"窗口 + 阀片间隙"主阀路径外，活塞上另开
 **固定截面**油孔（$n$ 个 Ø$d_b$），与主阀**并联**。其几何与阀片挠度无关，
@@ -503,18 +508,18 @@ Q_{\text{total}}=Q_{\text{main}}+Q_b$$
 使并联条件成立。常通孔油流不经过阀片底面，因此不直接产生阀片载荷，
 但通过降低 $\Delta p$ 直接降低阻尼力 $F=\Delta p\cdot A_{\text{eff}}$。
 
-静态挠度场（外缘抬升 0.15 mm、$v=0.25$ m/s、$A_{th}\approx9.96$ mm²）下：
+静态挠度场（外缘抬升 0.15 mm、$v=0.25$ m/s、$A_{flow}\approx7.32$ mm²）下：
 
 | 常通孔 | $A_b$ (mm²) | $F$ (N) | $\Delta p$ (MPa) | $Q_b$ 占比 |
 |---|---|---|---|---|
-| 无 | 0 | 1618.8 | 1.150 | 0 % |
-| 1×Ø1.0 | 0.785 | 1420.2 | 1.009 | 18.8 % |
-| 2×Ø1.5 | 3.534 | 951.3 | 0.676 | 38.2 % |
-| 2×Ø2.0 | 6.283 | 681.2 | 0.484 | 51.0 % |
+| 无 | 0 | 2917.3 | 2.073 | 0 % |
+| 1×Ø1.0 | 0.785 | 2440.2 | 1.734 | 25.8 % |
+| 2×Ø1.5 | 3.534 | 1446.0 | 1.027 | 44.5 % |
+| 2×Ø2.0 | 6.283 | 955.3 | 0.679 | 58.5 % |
 
 低速段相对影响更大（$v=0.02$ m/s：57.5 N → 2×Ø1.0 时 38.3 N，$-33\%$）；
 闭环迭代中（3 片、12×8 网格、2×Ø1.0）：$v=0.05/0.15/0.25$ m/s → 81.1/181.8/268.3 N
-（无孔 68.8/146.3/212.1 N），$Q_b$ = 11.3/17.0/20.6 mL/s。
+（无孔 81.5/193.5/287.2 N），$Q_b$ = 11.2/17.9/22.0 mL/s。
 
 入口：请求体 `piston.bypass_d_mm / bypass_n / bypass_Cd`、Tk/桌面端「常通孔 Ø/个数/C_d」、
 CLI `--bypass-d / --bypass-n / --bypass-cd`；报告给出 `Q_total / Q_main / Q_bypass`

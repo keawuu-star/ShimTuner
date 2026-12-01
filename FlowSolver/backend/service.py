@@ -245,7 +245,9 @@ def analyze(req: AnalyzeRequest) -> dict[str, Any]:
     lines += [
         f"损失分解: 截流 {share_curtain:.1f}% | 黏性 {share_visc:.1f}% | "
         f"惯性 {share_inert:.1f}%",
-        f"阀片受载 F_shim = {res.F_shim:.1f} N (含射流 {res.F_jet:.2f} N)",
+        f"阀片受载 F_stack = {res.F_stack_N:.1f} N (含射流 {res.F_jet:.2f} N)"
+        f" | F_shaft = {res.F_shaft_N:.1f} N | C_sec = "
+        f"{res.C_sec_Ns_m:.4f} N·s/m",
         f"求解 {req.grid_points} 网格点, 耗时 "
         f"{(time.perf_counter()-t0)*1e3:.0f} ms",
     ]
@@ -278,6 +280,13 @@ def analyze(req: AnalyzeRequest) -> dict[str, Any]:
         meta=dict(Q_m3s=res.Q_m3s, Q_total_m3s=res.Q_total_m3s,
                   Q_bypass_m3s=res.Q_bypass_m3s, A_bypass_m2=A_bypass,
                   A_eff_m2=A_eff, A_th_m2=res.A_th,
+                  F_stack_N=res.F_stack_N, F_shaft_N=res.F_shaft_N,
+                  C_sec_Ns_m=res.C_sec_Ns_m,
+                  A_flow_m2=res.A_flow_m2, flow_section=res.flow_section,
+                  flow_area_model=res.flow_area_model,
+                  flow_area_candidates_m2=res.flow_area_candidates,
+                  model_version=opt.MODEL_VERSION,
+                  model_capabilities=dict(opt.MODEL_CAPABILITIES),
                   h_port_m=res.h_port, v_port_mps=res.v_port,
                   p_jet_Pa=res.p_jet, F_jet_N=res.F_jet, F_shim_N=res.F_shim,
                   dp_curtain_Pa=res.dp_curtain, dp_viscous_Pa=res.dp_viscous,
@@ -370,7 +379,9 @@ def _spec_from(par, coef) -> cp.IterationSpec:
         sector_reduction=getattr(par, "sector_reduction", True),
         sector_load=getattr(par, "sector_load", False),
         sector_scale=getattr(par, "sector_scale", True),
-        nl_tol=getattr(par, "nl_tol", 1e-6))
+        nl_tol=getattr(par, "nl_tol", 1e-6),
+        flow_area_model=getattr(par, "flow_area_model", "min_normal"),
+        inner_edge_open=getattr(par, "inner_edge_open", False))
 
 
 def _make_stack(layers_mm, piston, spec):
@@ -503,7 +514,15 @@ def iterate(req) -> dict[str, Any]:
                   w_tip_um=float(w[-1]) * 1e6,
                   F_damper=fin.F_damper, dp_MPa=fin.dp_total / 1e6,
                   h_port_um=fin.h_port * 1e6, p_jet_MPa=fin.p_jet / 1e6,
-                  A_th_m2=fin.A_th, v_port_mps=fin.v_port, Re=fin.Re,
+                  A_th_m2=fin.A_th, A_flow_m2=fin.A_flow_m2,
+                  flow_area_candidates_m2=fin.flow_area_candidates,
+                  F_stack_N=fin.F_stack_N, F_shaft_N=fin.F_shaft_N,
+                  C_sec_Ns_m=fin.C_sec_Ns_m,
+                  flow_area_model=fin.flow_area_model,
+                  flow_section=fin.flow_section,
+                  model_version=opt.MODEL_VERSION,
+                  model_capabilities=dict(opt.MODEL_CAPABILITIES),
+                  v_port_mps=fin.v_port, Re=fin.Re,
                   Q_m3s=pt["Q_m3s"], v_mps=par.v_mps,
                   Q_total_m3s=fin.Q_total_m3s,
                   Q_bypass_m3s=fin.Q_bypass_m3s,
@@ -766,6 +785,8 @@ def _optimize_spec_from(par, coef, valve_type: str,
         nl_tol=par.nl_tol,
         valve_type=valve_type,
         kernel=kernel,
+        flow_area_model=getattr(par, "flow_area_model", "min_normal"),
+        inner_edge_open=getattr(par, "inner_edge_open", False),
     )
     return spec
 

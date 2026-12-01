@@ -472,9 +472,18 @@ class OuterCurtainTest(unittest.TestCase):
                              r_outer_m=p.r_outer_m(), power=2.0,
                              h_deck_m=h0)
         res = cf.solve_point(1e-4, p, cf.DEMO_FLUID, gap)
-        self.assertAlmostEqual(res.A_th, p.n_ports * p.w_curtain_m() * h0)
+        # 默认最小法向面积模型：外缘/侧边候选取小
+        self.assertAlmostEqual(res.A_curtain_m2,
+                               p.n_ports * p.w_curtain_m() * h0)
+        self.assertAlmostEqual(res.A_th, min(res.flow_area_candidates["outer"],
+                                             res.flow_area_candidates["side"]))
+        self.assertIn(res.flow_section, {"outer", "side"})
         self.assertAlmostEqual(res.r_m[0], r_c, places=12)
         self.assertAlmostEqual(res.h_port, h0, places=12)
+        # 旧模型显式兼容
+        old = cf.solve_point(1e-4, p, cf.DEMO_FLUID, gap,
+                             flow_area_model="curtain")
+        self.assertAlmostEqual(old.A_th, p.n_ports * p.w_curtain_m() * h0)
 
 
 class ValveTypeTest(unittest.TestCase):
@@ -521,6 +530,61 @@ class ValveTypeTest(unittest.TestCase):
         for p in pts:
             self.assertAlmostEqual(p["Q_valve_m3s"], A_rod * p["v_mps"],
                                    places=15)
+
+
+class EffectiveFlowAreaTest(unittest.TestCase):
+    """文档 §7.5：有效流通面积取候选截面的最小值."""
+
+    def _flat_gap(self, h0=0.2e-3):
+        p = cf.demo_piston()
+        gap = cf.PowerLawGap(lift_m=0.0, r_seat_m=p.r_seat_m(),
+                             r_outer_m=p.r_outer_m(), power=2.0,
+                             h_deck_m=h0)
+        return p, gap, h0
+
+    def test_min_normal_candidates(self):
+        p, gap, h0 = self._flat_gap()
+        res = cf.solve_point(1e-4, p, cf.DEMO_FLUID, gap)
+        cand = res.flow_area_candidates
+        outer = p.n_ports * p.w_curtain_m() * h0
+        side = 2.0 * p.n_ports * h0 * (
+            p.r_curtain_m() - p.r_inner_m())
+        self.assertAlmostEqual(cand["outer"], outer, places=15)
+        self.assertAlmostEqual(cand["side"], side, places=15)
+        expected = min(outer, side)
+        self.assertAlmostEqual(res.A_th, expected, places=15)
+        self.assertAlmostEqual(res.A_flow_m2, expected, places=15)
+        self.assertEqual(res.flow_section,
+                         "outer" if outer <= side else "side")
+        self.assertAlmostEqual(res.A_curtain_m2, outer, places=15)
+
+    def test_inner_edge_optional(self):
+        p, gap, h0 = self._flat_gap()
+        res = cf.solve_point(1e-4, p, cf.DEMO_FLUID, gap,
+                             inner_edge_open=True)
+        inner = p.n_ports * p.w_inner_m() * h0
+        self.assertAlmostEqual(res.flow_area_candidates["inner"], inner,
+                               places=15)
+        expected = min(res.flow_area_candidates.values())
+        self.assertAlmostEqual(res.A_th, expected, places=15)
+        self.assertEqual(res.flow_section, "inner")
+
+    def test_curtain_legacy_switch(self):
+        p, gap, h0 = self._flat_gap()
+        res = cf.solve_point(1e-4, p, cf.DEMO_FLUID, gap,
+                             flow_area_model="curtain")
+        self.assertAlmostEqual(
+            res.A_th, p.n_ports * p.w_curtain_m() * h0, places=15)
+        self.assertEqual(res.flow_section, "outer")
+
+    def test_force_channel_fields(self):
+        p, gap, _ = self._flat_gap()
+        res = cf.solve_point(0.25 * p.area_effective_m2(), p,
+                             cf.DEMO_FLUID, gap)
+        self.assertAlmostEqual(res.F_stack_N, res.F_shim, places=12)
+        self.assertAlmostEqual(res.F_shaft_N, res.F_damper, places=12)
+        self.assertAlmostEqual(res.C_sec_Ns_m,
+                               res.F_damper / 0.25, places=9)
 
 
 if __name__ == "__main__":

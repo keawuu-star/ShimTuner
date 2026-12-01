@@ -137,6 +137,15 @@ class PistonSpec:
         return (self.port_width_mm * 1e-3
                 * self.r_curtain_m() / self.r_port_m())
 
+    def r_inner_m(self) -> float:
+        """窗口内缘半径 = r_port − dr/2."""
+        return (self.port_radius_mm - 0.5 * self.port_radial_mm) * 1e-3
+
+    def w_inner_m(self) -> float:
+        """窗口内缘弧长（中心弧长按等张角换算到内缘）."""
+        return (self.port_width_mm * 1e-3
+                * self.r_inner_m() / self.r_port_m())
+
     def h_deck_m(self) -> float:
         return self.deck_height_mm * 1e-3
 
@@ -385,6 +394,17 @@ class FlowResult:
     w_curtain_m: float = 0.0         # 帘幕周向弧长（外缘弧长）
     force_area_m2: float = 0.0       # 阻尼力所用面积（mid=A_eff / base=A_rod）
     A_bypass_m2: float = 0.0         # 常通孔总面积
+    # ---- 有效流通面积（文档 RESTACKOR §7.5）----
+    A_curtain_m2: float = 0.0        # 旧模型：窗口外缘帘幕面积
+    A_flow_m2: float = 0.0           # 当前有效流通面积（A_th 的语义）
+    flow_area_model: str = "min_normal"
+    flow_section: str = ""           # outer / side / inner
+    flow_area_candidates: dict = dc_field(default_factory=dict)
+    h_flow_m: float = 0.0            # 控制截面处的特征间隙
+    # ---- 力输出标准（Fstack vs Fshaft）----
+    F_stack_N: float = 0.0           # = F_shim，阀片局部流体力
+    F_shaft_N: float = 0.0           # = F_damper，轴向阻尼力
+    C_sec_Ns_m: float = 0.0          # F_shaft / v
 
     def summary(self) -> str:
         s = (f"Q = {self.Q_m3s*1e3:.4f} L/s | v = {self.v_mps:.3f} m/s | "
@@ -407,7 +427,9 @@ def _bypass_flow(dp_pa: float, A_b: float, C_d: float, rho: float) -> float:
 def solve_split(Q_total_m3s: float, piston: PistonSpec, fluid: FluidSpec,
                 gap, n_grid: int = 400, C_d: float = 0.70,
                 C_f: float = 0.30, h_min_m: float = 1e-6,
-                force_area_m2: float | None = None) -> FlowResult:
+                force_area_m2: float | None = None,
+                flow_area_model: str = "min_normal",
+                inner_edge_open: bool = False) -> FlowResult:
     """常通孔与主阀并联：总流量按压力自动分配.
 
     给定总流量 Q_total = Q_main + Q_bypass，求分流量与压力场：
@@ -426,7 +448,9 @@ def solve_split(Q_total_m3s: float, piston: PistonSpec, fluid: FluidSpec,
     if A_b <= 0:
         res = solve_point(Q_total, piston, fluid, gap, n_grid=n_grid,
                           C_d=C_d, C_f=C_f, h_min_m=h_min_m,
-                          force_area_m2=force_area_m2)
+                          force_area_m2=force_area_m2,
+                          flow_area_model=flow_area_model,
+                          inner_edge_open=inner_edge_open)
         res.Q_total_m3s = Q_total
         res.Q_bypass_m3s = 0.0
         res.A_bypass_m2 = 0.0
@@ -435,7 +459,9 @@ def solve_split(Q_total_m3s: float, piston: PistonSpec, fluid: FluidSpec,
     rho = fluid.rho
     Cd_b = piston.bypass_Cd
     kw = dict(n_grid=n_grid, C_d=C_d, C_f=C_f, h_min_m=h_min_m,
-              force_area_m2=force_area_m2)
+              force_area_m2=force_area_m2,
+              flow_area_model=flow_area_model,
+              inner_edge_open=inner_edge_open)
 
     def surplus(Q_main: float) -> float:
         r = solve_point(Q_main, piston, fluid, gap, **kw)
@@ -483,10 +509,55 @@ def _gap_on_grid(gap, r_port: float, r_outer: float, n: int):
     return r, h
 
 
+def effective_flow_area(piston: PistonSpec, gap, *,
+                        model: str = "min_normal",
+                        inner_edge_open: bool = False,
+                        n_samples: int = 64) -> tuple[float, str, dict, float]:
+    """按文档 §7.5 计算候选截面面积，返回 (A_flow, section, candidates, h_flow).
+
+    Level 2 槽窗近似：
+      * outer: 外缘弧长 × 外缘间隙；
+      * side : 两个径向侧边 × 沿径向积分的法向间隙；
+      * inner: 内缘弧长 × 内缘间隙；默认关闭（内缘下游被夹持/座面封闭），
+               仅显式 ``inner_edge_open=True`` 时参与最小值。
+
+    ``model="curtain"`` 保留旧的外缘帘幕模型，便于 A/B 对照。
+    """
+    model = str(model or "min_normal").lower()
+    if model not in ("min_normal", "curtain"):
+        raise ValueError("flow_area_model 必须是 min_normal 或 curtain")
+    n = max(1, int(piston.n_ports))
+    r_in = piston.r_inner_m()
+    r_out = piston.r_curtain_m()
+    if not (0.0 < r_in < r_out):
+        raise ValueError("窗口内/外缘半径非法")
+    w_in = piston.w_inner_m()
+    w_out = piston.w_curtain_m()
+    h_in = max(float(np.asarray(gap(np.array([r_in]))).ravel()[0]), 0.0)
+    h_out = max(float(np.asarray(gap(np.array([r_out]))).ravel()[0]), 0.0)
+    rs = np.linspace(r_in, r_out, max(16, int(n_samples)))
+    hs = np.maximum(np.asarray(gap(rs), dtype=float), 0.0)
+    A_outer = n * w_out * h_out
+    A_side = 2.0 * n * float(_trapz(hs, rs))
+    A_inner = n * w_in * h_in
+    candidates = {"outer": float(A_outer), "side": float(A_side),
+                  "inner": float(A_inner)}
+    if model == "curtain":
+        return max(A_outer, 1e-12), "outer", candidates, h_out
+    pool = [("outer", A_outer, h_out),
+            ("side", A_side, float(np.min(hs)) if hs.size else h_out)]
+    if inner_edge_open:
+        pool.append(("inner", A_inner, h_in))
+    section, area, h_flow = min(pool, key=lambda item: item[1])
+    return max(float(area), 1e-12), section, candidates, float(h_flow)
+
+
 def solve_point(Q_m3s: float, piston: PistonSpec, fluid: FluidSpec,
                 gap, n_grid: int = 400, C_d: float = 0.70,
                 C_f: float = 0.30, h_min_m: float = 1e-6,
-                force_area_m2: float | None = None) -> FlowResult:
+                force_area_m2: float | None = None,
+                flow_area_model: str = "min_normal",
+                inner_edge_open: bool = False) -> FlowResult:
     """给定流量 Q 与间隙场 gap(r)，求压力场与阻尼力."""
     piston.validate()
     fluid.validate()
@@ -528,9 +599,12 @@ def solve_point(Q_m3s: float, piston: PistonSpec, fluid: FluidSpec,
     dp_visc = float(_trapz(visc, r))
     dp_inert = float(_trapz(inert, r))
 
-    # ---- 截流面积：窗口外缘弧长 × 阀片-活塞帘幕间隙 ----
+    # ---- 有效流通面积：文档 §7.5 的候选截面最小值 ----
     h_port = float(gap(np.array([r_curt]))[0])
-    A_th = max(piston.n_ports * w_curt * max(h_port, 0.0), 1e-12)
+    A_curtain = max(piston.n_ports * w_curt * max(h_port, 0.0), 1e-12)
+    A_th, flow_section, flow_candidates, h_flow = effective_flow_area(
+        piston, gap, model=flow_area_model,
+        inner_edge_open=inner_edge_open)
     dp_curtain = fluid.rho * Q_m3s ** 2 / (2.0 * C_d ** 2 * A_th ** 2)
     v_port = Q_m3s / A_th
     p_jet = 0.5 * fluid.rho * v_port ** 2
@@ -572,6 +646,11 @@ def solve_point(Q_m3s: float, piston: PistonSpec, fluid: FluidSpec,
         A_th=A_th, h_port=h_port, v_port=v_port, p_jet=p_jet,
         jet_sigma=jet_sigma, r_curtain_m=r_curt, w_curtain_m=w_curt,
         force_area_m2=A_force,
+        A_curtain_m2=A_curtain, A_flow_m2=A_th,
+        flow_area_model=str(flow_area_model), flow_section=flow_section,
+        flow_area_candidates=flow_candidates, h_flow_m=h_flow,
+        F_stack_N=F_shim, F_shaft_N=F_damper,
+        C_sec_Ns_m=(F_damper / v if v > 0 else 0.0),
         F_damper=F_damper, F_jet=F_jet, F_shim=F_shim,
         Re=Re, r_m=r, h_m=h_raw, p_pa=p, u_mps=u, warnings=warn)
 

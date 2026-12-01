@@ -29,18 +29,22 @@ import coupling as cp
 import execution as ex
 
 
-MODEL_VERSION = "flow-fsi-v1.1"
+MODEL_VERSION = "flow-fsi-v1.2"
 RESULT_SCHEMA = "shimtuner-optimization-result/1"
 MODEL_CAPABILITIES = {
     "layered_contact": True,
     "layered_von_karman": True,
     "window_load": True,
     "bypass_ports": True,
-    "effective_flow_area": False,
+    "effective_flow_area": True,
+    "flow_area_model": "min_normal",
+    "combined_base_mid": False,
     "crossover": False,
     "preload_float": False,
     "axisymmetric_fast_kernel": True,
     "process_parallel_verify": True,
+    "model_level": "level2-partial",
+    "restackor_equivalent": False,
 }
 
 EFFORT_PRESETS = {
@@ -53,7 +57,7 @@ EFFORT_PRESETS = {
 # project's accepted 2D 16x12 reference still carries a stable angular
 # discretization bias.  These factors map the fast *surrogate* to that
 # reference for candidate ranking; every final answer is recomputed on 2D.
-AXISYM_2D_CALIBRATION = {False: 1.092, True: 1.0785}
+AXISYM_2D_CALIBRATION = {False: 1.092, True: 1.0730}
 
 
 class OptimizationError(ValueError):
@@ -322,6 +326,11 @@ class FlowCurveEvaluator:
                     "direction": self.direction,
                     "v_mps": float(pt["v_mps"]),
                     "F_N": float(fin.F_damper),
+                    "F_shaft_N": float(fin.F_shaft_N),
+                    "F_stack_N": float(fin.F_stack_N),
+                    "C_sec_Ns_m": float(fin.C_sec_Ns_m),
+                    "A_flow_mm2": float(fin.A_flow_m2 * 1e6),
+                    "flow_section": fin.flow_section,
                     "Q_m3s": float(pt["Q_m3s"]),
                     "Q_bypass_m3s": float(fin.Q_bypass_m3s),
                     "dp_MPa": float(fin.dp_total / 1e6),

@@ -91,10 +91,10 @@ python -m unittest discover -s tests -v # 后端回归 15 项
 * 桌面端：两套 Electron 工作台均可运行——DeflectionSolver（挠度）与
   FlowSolver（流道-压力场：单点 / 耦合迭代 / Q–F 曲线 / **v–F 杆速**）。
 * Q–F 曲线：`ShimTuner/fv_curve.py`（总入口）或后台 `/api/fv-curve` / 桌面端「Q–F 曲线」模式，
-  逐点闭环迭代（热启动）；默认 6 点 F ≈ 40→350 N，6/6 收敛。
+  逐点闭环迭代（热启动）；默认 6 点 F ≈ 43→481 N，6/6 收敛。
 * **v–F 杆速**：流量由杆侵入油缸的体积速度决定（`Q_valve=(A_p−A_rod)·v`，
   `Q_rod=A_rod·v`）；后台 `/api/rod-curve` / 桌面端「v–F 杆速」/ CLI `--direction both`
-  可切换 **mid-valve（活塞阀，Q=(A_p−A_rod)·v）/ base-valve（底阀，Q=A_rod·v）**，也可同时给压缩、回弹两条分支（各自阀片堆叠）。默认压缩 6 点 F ≈ 40→350 N；
+  可切换 **mid-valve（活塞阀，Q=(A_p−A_rod)·v）/ base-valve（底阀，Q=A_rod·v）**，也可同时给压缩、回弹两条分支（各自阀片堆叠）。默认压缩 6 点 F ≈ 43→481 N；
   示例双分支（压缩 3 片 / 回弹 2 片薄堆叠）v≤0.25 m/s：压缩 212 N、回弹 176 N。
 * 油液黏度：支持工作温度 T + KV40/KV100/VI（ASTM D341 外推 ν(T)、ASTM D2270 校验 VI）；
   未启用时仍用手动 cSt，后端/桌面端/CLI 均已接入。
@@ -111,7 +111,7 @@ python -m unittest discover -s tests -v # 后端回归 15 项
   读取时自动填回工况并读取 `reserved` 预留字段，未知字段原样保留（示例见
   `FlowSolver/projects/示例-前减震.json`）。
 * 端到端演示：`FlowSolver/backend /api/iterate` 调用 DeflectionSolver 的分层模型，
-  默认 3 片堆叠、v=0.15 m/s 迭代收敛，F ≈ 146 N（第 1 片贴活塞、油压作用其底面）；Electron 冒烟
+  默认 3 片堆叠、v=0.15 m/s 迭代收敛，F ≈ 193.5 N（第 1 片贴活塞、油压作用其底面）；Electron 冒烟
   `npm run smoke` / `smoke:iterate` / `smoke:curve` / `smoke:rod` /
   `smoke:optimize` 均通过。
 * **目标曲线反推**：Flow Studio「目标反推」模式与
@@ -121,6 +121,6 @@ python -m unittest discover -s tests -v # 后端回归 15 项
   典型轴对称工况可使用 1D 快路径筛选并由 2D 16×12 vK 终验；并行默认关闭，
   用户可显式选择 Auto/2/4/6 个工作进程，缓存只存在于当前后端进程。
   6 点 vK 平衡模式在当前开发机上从约 196 s 降至冷缓存并行中位 `28.70 s`；
-  快路径与冻结 2D 参考的最大力差实测 `0.18–0.31%`，最终结果仍由 2D 复核。
+  快路径与冻结 2D 参考的最大力差实测 `≤0.65%`，最终结果仍由 2D 复核。
   当前 v1 只优化现有模型中的层序、外径和厚度；crossover、预载/float
   和连续有效流量面积尚未建模。
