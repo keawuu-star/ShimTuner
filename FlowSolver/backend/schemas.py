@@ -5,7 +5,7 @@ from __future__ import annotations
 
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 
 class PistonInput(BaseModel):
@@ -155,4 +155,110 @@ class FvCurveRequest(BaseModel):
     fluid: FluidInput = FluidInput()
     coefficients: CoefficientInput = CoefficientInput()
     curve: CurveParams = CurveParams()
+
+
+class TargetPointInput(BaseModel):
+    """目标曲线上的一个正向杆速/阻尼力点."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    v_mps: float = Field(gt=0, le=20)
+    F_N: float = Field(ge=0, le=1e7)
+    weight: float = Field(default=1.0, gt=0, le=1000)
+    tolerance_pct: float | None = Field(default=None, gt=0, le=100)
+
+
+class OptimizeTargetInput(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    points: list[TargetPointInput] = Field(min_length=3, max_length=30)
+    tolerance_pct: float = Field(default=10.0, gt=0, le=100)
+    direction: Literal["compression", "rebound"] = "compression"
+
+
+class ShimCatalogInput(BaseModel):
+    """逆优化允许使用的离散阀片库."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    d_in_mm: float = Field(default=18.0, gt=0, le=1000)
+    d_out_mm: list[float] = Field(min_length=1, max_length=100)
+    t_mm: list[float] = Field(min_length=1, max_length=100)
+    min_layers: int = Field(default=1, ge=1, le=12)
+    max_layers: int = Field(default=5, ge=1, le=12)
+    max_total_t_mm: float = Field(default=2.0, gt=0, le=200)
+
+
+class OptimizeSearchInput(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    effort: Literal["fast", "balanced", "deep"] = "balanced"
+    seed: int = Field(default=20261201, ge=0, le=2**32 - 1)
+    max_evaluations: int | None = Field(default=None, ge=20, le=5000)
+    verify_top_k: int | None = Field(default=None, ge=1, le=30)
+
+
+class OptimizeFidelityParams(BaseModel):
+    """筛选/复核阶段共享的耦合迭代参数（不含单点速度）."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    alpha: float = Field(default=0.5, gt=0.05, le=0.95)
+    tol_um: float = Field(default=2.0, gt=0, le=100)
+    max_iter: int = Field(default=25, ge=1, le=100)
+    relax_step_um: float = Field(default=150.0, gt=1, le=2000)
+    nl: bool = False
+    n_radial: int = Field(default=12, ge=4, le=60)
+    n_theta: int = Field(default=12, ge=8, le=64)
+    window_load: bool = False
+    window_contrast: float | None = Field(default=None, ge=0, le=0.95)
+    sector_reduction: bool = True
+    # Final curve verification accepts 1e-3; force delta versus 1e-4 stays
+    # below 0.05% in the regression matrix while cutting Newton work.
+    nl_tol: float = Field(default=1e-3, gt=0, le=1e-1)
+
+
+class AccelerationInput(BaseModel):
+    """Optional execution acceleration; defaults never consume extra CPUs."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    fast_axisymmetric: bool = True
+    cache: bool = True
+    workers: int | Literal["auto"] = 1
+
+    @model_validator(mode="before")
+    @classmethod
+    def _reject_boolean_workers(cls, value):
+        if isinstance(value, dict) and isinstance(value.get("workers"), bool):
+            raise ValueError("workers 不能是布尔值")
+        return value
+
+    @field_validator("workers")
+    @classmethod
+    def _validate_workers(cls, value):
+        if isinstance(value, bool):
+            raise ValueError("workers 不能是布尔值")
+        if value == "auto" or value in (1, 2, 4, 6):
+            return value
+        raise ValueError("workers 必须是 1、2、4、6 或 auto")
+
+
+class OptimizeRequest(BaseModel):
+    """单向 v–F 目标曲线反推阀片堆叠."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    layers: list[LayerInput] = Field(min_length=1, max_length=50)
+    piston: PistonInput = PistonInput()
+    fluid: FluidInput = FluidInput()
+    coefficients: CoefficientInput = CoefficientInput()
+    valve_type: Literal["mid", "base"] = "mid"
+    target: OptimizeTargetInput
+    catalog: ShimCatalogInput
+    search: OptimizeSearchInput = OptimizeSearchInput()
+    acceleration: AccelerationInput = AccelerationInput()
+    screen: OptimizeFidelityParams = OptimizeFidelityParams()
+    verify: OptimizeFidelityParams = OptimizeFidelityParams(
+        nl=True, n_radial=16, max_iter=30)
 

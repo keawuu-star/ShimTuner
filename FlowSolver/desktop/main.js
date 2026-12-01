@@ -25,6 +25,7 @@ const SMOKE = process.argv.includes('--smoke-test');
 const SMOKE_ITERATE = process.argv.includes('--smoke-iterate');
 const SMOKE_CURVE = process.argv.includes('--smoke-curve');
 const SMOKE_ROD = process.argv.includes('--smoke-rod');
+const SMOKE_OPTIMIZE = process.argv.includes('--smoke-optimize');
 const SMOKE_DESIGN = process.argv.includes('--smoke-design');
 const SMOKE_PROJECT = process.argv.includes('--smoke-project');
 
@@ -393,7 +394,8 @@ app.whenReady().then(async () => {
     createWindow(async () => {
       let result = await waitForRendererReady(90000);
       const smokeMode = SMOKE_ROD ? 'rod'
-        : SMOKE_CURVE ? 'curve' : SMOKE_ITERATE ? 'iterate' : null;
+        : SMOKE_CURVE ? 'curve' : SMOKE_OPTIMIZE ? 'optimize'
+          : SMOKE_ITERATE ? 'iterate' : null;
       if (smokeMode && result && result.ready && !result.error) {
         try {
           await win.webContents.executeJavaScript(
@@ -402,6 +404,155 @@ app.whenReady().then(async () => {
             (s) => s.solver === smokeMode);
         } catch (err) {
           result = { ready: false, error: String(err) };
+        }
+      }
+      let optimize = null;
+      if (SMOKE_OPTIMIZE && result && result.ready && !result.error) {
+        try {
+          const editorActions = await win.webContents.executeJavaScript(`(() => {
+            const rows = () => document.querySelectorAll(
+              '#optTargetRows .target-point-row').length;
+            const before = rows();
+            document.getElementById('optAddPoint').click();
+            const added = rows();
+            const last = document.querySelector(
+              '#optTargetRows .target-point-row:last-child button');
+            if (last) last.click();
+            const restored = rows();
+            const parallel = document.getElementById('optParallel');
+            parallel.checked = true;
+            parallel.dispatchEvent(new Event('change', { bubbles: true }));
+            const workerEnabled = !document.getElementById('optWorkers').disabled;
+            const workers = document.getElementById('optWorkers');
+            workers.value = '2';
+            workers.dispatchEvent(new Event('input', { bubbles: true }));
+            const numericWorker = window.__shimtunerProject.payload()
+              .case.input.acceleration?.workers === 2;
+            return {
+              ok: added === before + 1 && restored === before
+                && workerEnabled && numericWorker,
+              before, added, restored, workerEnabled, numericWorker,
+            };
+          })()`);
+          await win.webContents.executeJavaScript(
+            'window.__shimtunerOptimize.runLowBudget()');
+          const runState = await win.webContents.executeJavaScript(`(() => ({
+            disabled: document.getElementById('pD').disabled
+              && document.getElementById('runBtn').disabled,
+            cancelVisible: !document.getElementById('optCancel')
+              .classList.contains('hidden')
+          }))()`);
+          const optimizeResult = await waitForRendererReady(240000,
+            (s) => s.solver === 'optimize' && s.candidateCount > 0);
+          if (optimizeResult && process.env.OPTIMIZE_SHOT) {
+            try {
+              win.show();
+              await new Promise((r) => setTimeout(r, 500));
+              const image = await win.webContents.capturePage();
+              require('fs').writeFileSync(process.env.OPTIMIZE_SHOT,
+                image.toPNG());
+            } catch (err) {
+              console.error('optimize screenshot failed', err);
+            }
+          }
+          let actions = null;
+          if (optimizeResult && optimizeResult.ready && !optimizeResult.error) {
+            actions = await win.webContents.executeJavaScript(`(() => {
+              const row = document.querySelector('#optCandidateRows tr');
+              if (!row) return { ok: false, error: 'candidate row missing' };
+              row.click();
+              const projectBefore = window.__shimtunerProject.payload();
+              const before = projectBefore.schemes.shim_stacks.length;
+              const executionText = document.getElementById(
+                'optExecutionMeta').textContent;
+              const executionMetaOk = executionText.includes('workers=2')
+                && executionText.includes('缓存');
+              const projectShape = projectBefore.case.mode === 'optimize'
+                && projectBefore.case.input.target?.points?.length >= 3
+                && Array.isArray(projectBefore.case.input.catalog?.d_out_mm)
+                && projectBefore.case.input.search?.effort
+                && projectBefore.case.input.acceleration?.workers === 2
+                && projectBefore.case.input.acceleration?.cache === true;
+              const candidate = window.__shimtunerOptimize.selected();
+              document.getElementById('optSaveScheme').click();
+              const savedProject = window.__shimtunerProject.payload();
+              const after = savedProject.schemes.shim_stacks.length;
+              const savedStack = savedProject.schemes.shim_stacks[after - 1];
+              const savedContent = Boolean(savedStack
+                && JSON.stringify(savedStack.layers)
+                  === JSON.stringify(candidate.layers));
+              const pd = document.getElementById('pD');
+              const originalPiston = pd.value;
+              pd.value = String(Number(originalPiston) + 1);
+              pd.dispatchEvent(new Event('input', { bubbles: true }));
+              const invalidated = window.__shimtunerState().candidateCount === 0
+                && document.querySelectorAll('#optCandidateRows tr').length === 0;
+              pd.value = originalPiston;
+              pd.dispatchEvent(new Event('input', { bubbles: true }));
+              window.__shimtunerProject.apply(
+                JSON.parse(JSON.stringify(savedProject)),
+                '/tmp/optimize-roundtrip.json');
+              const roundtrip = window.__shimtunerProject.payload();
+              const roundtripOk = roundtrip.case.mode === 'optimize'
+                && roundtrip.case.input.target?.points?.length
+                  === projectBefore.case.input.target?.points?.length
+                && roundtrip.case.input.catalog?.d_out_mm?.length
+                  === projectBefore.case.input.catalog?.d_out_mm?.length
+                && roundtrip.case.input.search?.seed
+                  === projectBefore.case.input.search?.seed
+                && JSON.stringify(roundtrip.case.input.acceleration)
+                  === JSON.stringify(projectBefore.case.input.acceleration);
+              window.__shimtunerProject.apply(
+                JSON.parse(JSON.stringify(savedProject.case)),
+                '/tmp/optimize-case.json');
+              const caseRoundtrip = window.__shimtunerProject.payload();
+              const caseRoundtripOk = caseRoundtrip.case.mode === 'optimize'
+                && caseRoundtrip.case.input.target?.points?.length
+                  === projectBefore.case.input.target?.points?.length;
+              const csvRows = window.__shimtunerOptimize.parseCsv(
+                'v_mps,F_N\\n0.05,60\\n0.15,140\\n0.25,220');
+              const applied = window.__shimtunerOptimize.applyLayers(
+                candidate.layers);
+              return {
+                ok: after === before + 1 && savedContent && invalidated
+                  && executionMetaOk
+                  && csvRows.length === 3 && projectShape
+                  && roundtripOk && caseRoundtripOk && applied
+                  && window.__shimtunerState().solver === 'rod',
+                savedScheme: after === before + 1,
+                savedContent,
+                invalidated,
+                executionMetaOk,
+                csvParsed: csvRows.length === 3,
+                projectShape: Boolean(projectShape),
+                roundtripOk: Boolean(roundtripOk),
+                caseRoundtripOk: Boolean(caseRoundtripOk),
+                applied: window.__shimtunerState().solver === 'rod',
+                executionText,
+                acceleration:
+                  projectBefore.case.input.acceleration || null,
+              };
+            })()`);
+          }
+          if (actions && actions.applied) {
+            const appliedState = await waitForRendererReady(
+              240000, (s) => s.solver === 'rod');
+            actions.appliedReady = Boolean(appliedState && appliedState.ready);
+          }
+          optimize = {
+            ok: Boolean(optimizeResult && optimizeResult.ready
+              && optimizeResult.candidateCount > 0
+              && editorActions.ok && runState.disabled && runState.cancelVisible
+              && actions && actions.ok && actions.appliedReady),
+            candidates: optimizeResult?.candidateCount || 0,
+            headline: optimizeResult?.headline || null,
+            editorActions,
+            runState,
+            actions,
+          };
+          result = optimizeResult;
+        } catch (err) {
+          optimize = { ok: false, error: String(err) };
         }
       }
       let design = null;
@@ -588,6 +739,7 @@ app.whenReady().then(async () => {
       }
       const ok = Boolean(result && result.ready && !result.error
         && (!smokeMode || result.solver === smokeMode)
+        && (!SMOKE_OPTIMIZE || (optimize && optimize.ok))
         && (!SMOKE_DESIGN || (design && design.ok))
         && (!SMOKE_PROJECT || (project && project.ok)));
       console.log(JSON.stringify({
@@ -598,6 +750,7 @@ app.whenReady().then(async () => {
         renderer: result,
         design,
         project,
+        optimize,
       }, null, 2));
       stopBackend();
       app.exit(ok ? 0 : 1);

@@ -43,7 +43,8 @@ class ProjectFileTest(unittest.TestCase):
         data = json.loads(EXAMPLE.read_text(encoding="utf-8"))
         case = data["case"]
         self.assertEqual(case["schema"], "shimtuner-flow-case/1")
-        self.assertIn(case["mode"], {"single", "iterate", "curve", "rod"})
+        self.assertIn(case["mode"],
+                      {"single", "iterate", "curve", "rod", "optimize"})
         self.assertIn("input", case)
         self.assertIn("piston", case["input"])
 

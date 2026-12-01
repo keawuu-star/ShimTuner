@@ -1,6 +1,6 @@
 {
   "name": "shimtuner-flow-studio",
-  "version": "1.0.0",
+  "version": "1.2.0",
   "private": true,
   "description": "ShimTuner 流道-压力场数值工作台 (Electron + Python)",
   "main": "main.js",
@@ -10,9 +10,11 @@
     "smoke:iterate": "electron . --smoke-test --smoke-iterate",
     "smoke:curve": "electron . --smoke-test --smoke-curve",
     "smoke:rod": "electron . --smoke-test --smoke-rod",
+    "smoke:optimize": "electron . --smoke-test --smoke-optimize",
     "test:design": "node test-design.js",
     "smoke:design": "electron . --smoke-test --smoke-design",
-    "smoke:project": "electron . --smoke-test --smoke-project"
+    "smoke:project": "electron . --smoke-test --smoke-project",
+    "bench:efficiency": "..\\..\\.venv\\Scripts\\python.exe -X utf8 ..\\bench_efficiency.py"
   },
   "devDependencies": {
     "electron": "^45.3.3"

@@ -92,6 +92,9 @@
           <button class="solver-btn" data-mode="rod" type="button">
             <b>v–F 杆速</b><span>Q 由杆侵入体积速度决定</span>
           </button>
+          <button class="solver-btn" data-mode="optimize" type="button">
+            <b>目标反推</b><span>v–F 目标 → 离散阀片堆叠</span>
+          </button>
         </div>
         <p class="solver-desc" id="modeDesc">输入挠度场与活塞速度，求流道压力场与阻尼力。</p>
       </section>
@@ -193,6 +196,95 @@
         <p class="fem-hint">Mid：Q=(A_p−A_rod)·v，力面积 A_eff；Base：Q=A_rod·v（杆侵入体积），力面积 A_rod。回弹分支可用 API 的 layers_rebound 给不同堆叠。</p>
       </section>
 
+      <section class="panel compact hidden" id="optimizePanel">
+        <div class="panel-head"><h2>目标 v–F 反推</h2><span class="panel-hint">单向 · 离散片库</span></div>
+        <div class="field-grid three">
+          <label class="field"><span>目标方向</span>
+            <select id="optDirection">
+              <option value="compression">压缩</option>
+              <option value="rebound">回弹</option>
+            </select></label>
+          <label class="field"><span>容差带</span>
+            <div class="unit-input"><input id="optTol" type="number" min="0.1" max="100" step="1"><em>%</em></div></label>
+          <label class="field"><span>Effort</span>
+            <select id="optEffort">
+              <option value="fast">快速</option>
+              <option value="balanced" selected>平衡</option>
+              <option value="deep">深度</option>
+            </select></label>
+          <label class="field"><span>随机种子</span>
+            <input id="optSeed" type="number" min="0" step="1"></label>
+          <label class="field"><span>最大评估</span>
+            <input id="optMaxEval" type="number" min="20" max="5000" step="20" placeholder="预设"></label>
+          <label class="field"><span>复核前 k 名</span>
+            <input id="optVerifyK" type="number" min="1" max="30" step="1" placeholder="预设"></label>
+        </div>
+
+        <div class="panel-subhead">离散阀片库 / 工程约束</div>
+        <label class="field"><span>可用外径（逗号分隔，mm）</span>
+          <input id="optOdList" type="text" placeholder="30,32,34,36,38,40,42"></label>
+        <label class="field"><span>可用厚度（逗号分隔，mm）</span>
+          <input id="optTList" type="text" placeholder="0.10,0.15,0.20,0.25,0.30"></label>
+        <div class="field-grid three">
+          <label class="field"><span>最少片数</span>
+            <input id="optMinLayers" type="number" min="1" max="12" step="1"></label>
+          <label class="field"><span>最多片数</span>
+            <input id="optMaxLayers" type="number" min="1" max="12" step="1"></label>
+          <label class="field"><span>最大总厚</span>
+            <div class="unit-input"><input id="optMaxTotal" type="number" min="0.1" step="0.1"><em>mm</em></div></label>
+        </div>
+
+        <div class="panel-subhead">保真复核</div>
+        <div class="field-grid three">
+          <label class="field"><span>筛选径向</span>
+            <input id="optScreenNr" type="number" min="4" max="60" step="1"></label>
+          <label class="field"><span>筛选周向</span>
+            <input id="optScreenNt" type="number" min="8" max="64" step="4"></label>
+          <label class="field"><span>复核径向</span>
+            <input id="optVerifyNr" type="number" min="4" max="60" step="1"></label>
+          <label class="field"><span>复核周向</span>
+            <input id="optVerifyNt" type="number" min="8" max="64" step="4"></label>
+          <label class="check"><input id="optVerifyNl" type="checkbox" checked><span>vK 复核</span></label>
+          <label class="check"><input id="optWindowLoad" type="checkbox"><span>窗口分布载荷</span></label>
+        </div>
+
+        <div class="panel-subhead">计算加速</div>
+        <div class="field-grid two acceleration-grid">
+          <label class="check"><input id="optFastAxisym" type="checkbox" checked><span>轴对称快路径</span></label>
+          <label class="check"><input id="optCacheMode" type="checkbox" checked><span>进程内缓存</span></label>
+          <label class="check"><input id="optParallel" type="checkbox"><span>并行终验</span></label>
+          <label class="field"><span>工作进程</span>
+            <select id="optWorkers" disabled>
+              <option value="auto" selected>Auto</option>
+              <option value="2">2</option>
+              <option value="4">4</option>
+              <option value="6">6</option>
+            </select></label>
+        </div>
+        <p class="fem-hint">并行默认关闭；开启后仅对彼此独立的 2D 终验候选并行。
+          窗口分布载荷继续使用 2D，快路径失败会自动回退并写入告警。</p>
+
+        <div class="panel-subhead">
+          <span>目标点</span>
+          <span class="mini-actions">
+            <button class="btn ghost tiny" id="optResetTarget" type="button">当前曲线</button>
+            <button class="btn ghost tiny" id="optImportCsv" type="button">导入 CSV</button>
+            <button class="btn ghost tiny" id="optAddPoint" type="button">＋点</button>
+          </span>
+        </div>
+        <input id="optCsvFile" type="file" accept=".csv,text/csv,.json,application/json" hidden>
+        <div class="target-points" id="optTargetRows"></div>
+        <p class="fem-hint">编辑目标点后进入目标反推模式；也可直接拖动图中控制点。CSV 为 v_mps,F_N[,weight,tolerance_pct]。</p>
+
+        <div class="optimize-progress hidden" id="optProgressWrap">
+          <div class="progress-label"><span id="optProgressText">准备任务…</span><b id="optProgressPct">0%</b></div>
+          <div class="progress-track"><i id="optProgressBar"></i></div>
+          <div class="progress-best" id="optProgressBest"></div>
+        </div>
+        <button class="btn danger small hidden" id="optCancel" type="button">取消优化任务</button>
+        <p class="fem-hint model-gap-warning">v1 仅优化当前模型中的顺序、外径和厚度；流量面积、crossover、预载/float 尚未建模。</p>
+      </section>
+
       <section class="panel compact" id="opPanel">
         <div class="panel-head"><h2>工况（单点）</h2></div>
         <div class="field-grid three">
@@ -265,11 +357,29 @@
         </div>
       </header>
       <div class="warnings hidden" id="warnings"></div>
-      <div class="report-grid">
+      <div class="report-grid" id="standardReportGrid">
         <div class="table-wrap">
           <pre id="reportLines">等待第一次求解…</pre>
         </div>
         <div class="log-wrap"><ul class="notes" id="reportNotes"></ul></div>
+      </div>
+      <div class="optimize-result hidden" id="optimizeResultWrap">
+        <div class="candidate-table-wrap">
+          <table class="layer-table candidate-table">
+            <thead><tr><th>候选</th><th>堆叠</th><th>RMSE</th><th>带外</th><th>改动</th></tr></thead>
+            <tbody id="optCandidateRows"></tbody>
+          </table>
+        </div>
+        <div class="candidate-detail">
+          <div id="optExecutionMeta" class="execution-meta">
+            <span>执行策略：单进程 · 自动选核 · 缓存开启</span>
+          </div>
+          <div id="optCandidateDetail" class="candidate-detail-text">完成搜索后可比较候选。</div>
+          <div class="candidate-actions">
+            <button class="btn primary tiny" id="optApply" type="button" disabled>套用候选</button>
+            <button class="btn ghost tiny" id="optSaveScheme" type="button" disabled>保存为方案</button>
+          </div>
+        </div>
       </div>
     </section>
 

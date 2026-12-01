@@ -13,8 +13,9 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
 from . import service
+from .jobs import JobConflict, JobNotFound, MANAGER
 from .schemas import (AnalyzeRequest, FvCurveRequest, IterateRequest,
-                      RodCurveRequest)
+                      OptimizeRequest, RodCurveRequest)
 
 _SOLVE_LOCK = threading.Lock()
 
@@ -43,7 +44,9 @@ async def _validation_handler(request, exc):
 @app.get("/api/health")
 def health():
     return dict(status="ok", version=service.BACKEND_VERSION,
-                numpy=np.__version__, solvers=["flow1d"])
+                numpy=np.__version__,
+                solvers=["flow1d", "fsi-curve", "optimize-vf"],
+                optimization_running=MANAGER.has_active())
 
 
 @app.get("/api/config")
@@ -53,6 +56,7 @@ def config():
 
 @app.post("/api/analyze")
 def analyze(req: AnalyzeRequest):
+    _guard_solve_during_optimization()
     try:
         with _SOLVE_LOCK:
             return service.analyze(req)
@@ -69,6 +73,7 @@ def analyze(req: AnalyzeRequest):
 @app.post("/api/iterate")
 def iterate(req: IterateRequest):
     """Q→w→P→w′ 定点迭代（调用 DeflectionSolver 的分层挠度模型）."""
+    _guard_solve_during_optimization()
     try:
         with _SOLVE_LOCK:
             return service.iterate(req)
@@ -85,6 +90,7 @@ def iterate(req: IterateRequest):
 @app.post("/api/fv-curve")
 def fv_curve(req: FvCurveRequest):
     """闭环 Q–F 曲线：逐流量点迭代（热启动）。"""
+    _guard_solve_during_optimization()
     try:
         with _SOLVE_LOCK:
             return service.fv_curve(req)
@@ -101,6 +107,7 @@ def fv_curve(req: FvCurveRequest):
 @app.post("/api/rod-curve")
 def rod_curve(req: RodCurveRequest):
     """活塞杆速度 → 阻尼力 F(v)（压缩/回弹分支，闭环迭代）."""
+    _guard_solve_during_optimization()
     try:
         with _SOLVE_LOCK:
             return service.rod_curve(req)
@@ -112,3 +119,52 @@ def rod_curve(req: RodCurveRequest):
         traceback.print_exc()
         raise HTTPException(status_code=500,
                             detail=f"杆速–阻尼力求解失败: {exc}") from exc
+
+
+def _guard_solve_during_optimization():
+    if MANAGER.has_active():
+        raise HTTPException(
+            status_code=409,
+            detail="逆优化任务运行中；请等待完成或先取消任务",
+        )
+
+
+@app.post("/api/optimize", status_code=202)
+def start_optimize(req: OptimizeRequest):
+    """创建可轮询、可取消的单向 v–F 逆向优化任务."""
+    _guard_solve_during_optimization()
+    # Semantic validation happens before a job becomes visible to the UI.
+    try:
+        service.validate_optimize(req)
+    except service.ValidationError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+    def worker(cancel_event, progress):
+        with _SOLVE_LOCK:
+            return service.optimize(req, cancel_event, progress)
+
+    try:
+        job_id = MANAGER.start(worker)
+    except JobConflict as exc:
+        raise HTTPException(
+            status_code=409,
+            detail=f"已有逆优化任务运行: {exc}",
+        ) from exc
+    return dict(job_id=job_id, status="queued",
+                poll_url=f"/api/optimize/{job_id}")
+
+
+@app.get("/api/optimize/{job_id}")
+def optimize_status(job_id: str):
+    try:
+        return MANAGER.get(job_id)
+    except JobNotFound as exc:
+        raise HTTPException(status_code=404, detail="逆优化任务不存在") from exc
+
+
+@app.post("/api/optimize/{job_id}/cancel")
+def cancel_optimize(job_id: str):
+    try:
+        return MANAGER.cancel(job_id)
+    except JobNotFound as exc:
+        raise HTTPException(status_code=404, detail="逆优化任务不存在") from exc

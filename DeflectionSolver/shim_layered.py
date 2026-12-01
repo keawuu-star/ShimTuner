@@ -38,7 +38,9 @@
 """
 from __future__ import annotations
 
+from collections import OrderedDict
 import math
+import threading
 import time
 
 import numpy as np
@@ -51,10 +53,26 @@ from shim_stack_mesh import build_polar_mesh, check_mesh_invariants
 from shim_element import (NDOF_PER_NODE, GAUSS_2X2, GAUSS_1X1,
                           q4_geo, membrane_B, bending_B, shear_B)
 
-__all__ = ["LayeredStack"]
+__all__ = ["LayeredStack", "prep_cache_stats", "clear_prep_cache"]
 
 KSHEAR = 5.0 / 6.0
 _TOL_GAP = 1e-12          # 活动集判据间隙容差 [m]
+_PREP_CACHE_VERSION = "layered2d-prep-v1.1"
+_PREP_CACHE_CAPACITY = 64
+_PREP_CACHE: OrderedDict[tuple, list] = OrderedDict()
+_PREP_CACHE_LOCK = threading.RLock()
+_PREP_CACHE_STATS = {"hits": 0, "misses": 0, "evictions": 0}
+
+
+def prep_cache_stats() -> dict:
+    with _PREP_CACHE_LOCK:
+        return {**_PREP_CACHE_STATS, "size": len(_PREP_CACHE),
+                "capacity": _PREP_CACHE_CAPACITY}
+
+
+def clear_prep_cache() -> None:
+    with _PREP_CACHE_LOCK:
+        _PREP_CACHE.clear()
 
 
 def _triple(x):
@@ -450,10 +468,34 @@ class LayeredStack:
         return r, K, f_int, f_ext
 
     # ---- 非线性(vK)装配加速：常值单元数据只算一次 ----
+    def _prep_cache_key(self) -> tuple:
+        return (
+            _PREP_CACHE_VERSION,
+            tuple((float(l.d_in_mm), float(l.d_out_mm), float(l.t_mm))
+                  for l in self.layers),
+            float(self.E), float(self.nu),
+            int(self.n_r), int(self.n_theta), int(self.sector),
+            round(float(self.clamp_m), 12),
+        )
+
     def _prep_nl(self):
-        """预计算 NL 装配中不随 U 变化的量：弯曲+剪切 Ke、索引、Gauss 几何."""
+        """预计算 NL 装配中不随 U 变化的量.
+
+        除弯曲/剪切 Ke 外，也缓存线性膜 B、w-导数算子和几何刚度的
+        4×4 有效块。vK 几何刚度只作用于 4 个 w DOF，之前构造完整
+        20×20 张量再取零块会重复做大量无效运算。
+        """
         if self._prep is not None:
             return self._prep
+        cache_key = self._prep_cache_key()
+        with _PREP_CACHE_LOCK:
+            cached = _PREP_CACHE.get(cache_key)
+            if cached is not None:
+                _PREP_CACHE.move_to_end(cache_key)
+                _PREP_CACHE_STATS["hits"] += 1
+                self._prep = cached
+                return cached
+            _PREP_CACHE_STATS["misses"] += 1
         Amat = np.array([[1.0, self.nu, 0.0],
                          [self.nu, 1.0, 0.0],
                          [0.0, 0.0, (1.0 - self.nu) / 2.0]])
@@ -474,23 +516,34 @@ class LayeredStack:
             A, D, S = self.A_i[i], self.D_i[i], self.S_i[i]
             Ke_bs = np.zeros((e.size, nn, nn))
             gauss = []
+            w_idx = np.arange(2, nn, ncomp)
             for (_Ng, dNx_, dNy_, ajd_) in self.gb:
                 dNx = dNx_[e]
                 dNy = dNy_[e]
                 ajd = ajd_[e]
+                B_mem, _ = membrane_B(dNx, dNy, False)
+                G_w = np.empty((e.size, 2, len(w_idx)))
+                G_w[:, 0, :] = dNx
+                G_w[:, 1, :] = dNy
                 Bb = bending_B(dNx, dNy)
                 BbT = np.transpose(Bb, (0, 2, 1))
                 Ke_bs += ajd[:, None, None] * D * np.einsum(
                     "mij,jk,mkl->mil", BbT, Amat, Bb)
-                gauss.append((dNx, dNy, ajd))
+                gauss.append((B_mem, G_w, dNx, dNy, ajd))
             N0, dNx0_, dNy0_, ajd0_ = self.gs
             Bs = shear_B(N0, dNx0_[e], dNy0_[e])
             BsT = np.transpose(Bs, (0, 2, 1))
             Ke_bs += (4.0 * ajd0_[e][:, None, None] * S
                       * np.einsum("mij,mjk->mik", BsT, Bs))
             prep.append(dict(ld=ld, keep=keep, I=I, J=J, gauss=gauss,
-                             Ke_bs=Ke_bs, A=A))
+                             Ke_bs=Ke_bs, A=A, w_idx=w_idx))
         self._prep = prep
+        with _PREP_CACHE_LOCK:
+            _PREP_CACHE[cache_key] = prep
+            _PREP_CACHE.move_to_end(cache_key)
+            while len(_PREP_CACHE) > _PREP_CACHE_CAPACITY:
+                _PREP_CACHE.popitem(last=False)
+                _PREP_CACHE_STATS["evictions"] += 1
         return prep
 
     def _assemble_nl(self, U, p, want_K=True, active=None):
@@ -511,27 +564,39 @@ class LayeredStack:
             f_e = np.einsum("mij,mj->mi", pr["Ke_bs"], ue)   # 弯曲+剪切
             A = pr["A"]
             Ke_add = None
-            for (dNx, dNy, ajd) in pr["gauss"]:
+            for (B0, G_w, dNx, dNy, ajd) in pr["gauss"]:
                 w_e = ue[:, 2::ncomp]
                 wx = np.einsum("ma,ma->m", dNx, w_e)
                 wy = np.einsum("ma,ma->m", dNy, w_e)
-                B_eps, B_jac = membrane_B(dNx, dNy, True, wx, wy)
-                eps = np.einsum("mij,mj->mi", B_eps, ue)
-                Nmem = np.einsum("ij,mj->mi", Amat, eps) * A
+                wcol_x = wx[:, None] * dNx
+                wcol_y = wy[:, None] * dNy
+                wcol_xy = wy[:, None] * dNx + wx[:, None] * dNy
+
+                B_eps = B0.copy()
+                B_eps[:, 0, 2::ncomp] = 0.5 * wcol_x
+                B_eps[:, 1, 2::ncomp] = 0.5 * wcol_y
+                B_eps[:, 2, 2::ncomp] = 0.5 * wcol_xy
+                B_jac = B0.copy()
+                B_jac[:, 0, 2::ncomp] = wcol_x
+                B_jac[:, 1, 2::ncomp] = wcol_y
+                B_jac[:, 2, 2::ncomp] = wcol_xy
+
+                eps = np.matmul(B_eps, ue[..., None])[..., 0]
+                Nmem = np.matmul(Amat, eps[..., None])[..., 0] * A
                 BjT = np.transpose(B_jac, (0, 2, 1))
-                f_e += np.einsum("mij,mj->mi", BjT, Nmem) * ajd[:, None]
+                f_e += (np.matmul(BjT, Nmem[..., None])[..., 0]
+                        * ajd[:, None])
                 if want_K:
-                    G = np.zeros((dNx.shape[0], 2, nn))
-                    G[:, 0, 2::ncomp] = dNx
-                    G[:, 1, 2::ncomp] = dNy
-                    GT = np.transpose(G, (0, 2, 1))
                     Nsig = np.zeros((dNx.shape[0], 2, 2))
                     Nsig[:, 0, 0] = Nmem[:, 0]
                     Nsig[:, 1, 1] = Nmem[:, 1]
                     Nsig[:, 0, 1] = Nsig[:, 1, 0] = Nmem[:, 2]
-                    Kmem = (A * np.einsum("mij,jk,mkl->mil",
-                                          BjT, Amat, B_jac)
-                            + np.einsum("mij,mjk,mkl->mil", GT, Nsig, G))
+                    AB = np.matmul(Amat, B_jac)
+                    Kmem = A * np.matmul(BjT, AB)
+                    G_wT = np.transpose(G_w, (0, 2, 1))
+                    Kww = np.matmul(np.matmul(G_wT, Nsig), G_w)
+                    wi = pr["w_idx"]
+                    Kmem[:, wi[:, None], wi] += Kww
                     term = ajd[:, None, None] * Kmem
                     Ke_add = term if Ke_add is None else Ke_add + term
             rep = self.dof_rep[pr["ld"]].ravel()
@@ -666,7 +731,7 @@ class LayeredStack:
             if rn <= tol * ref:
                 return True, U, it - 1
             try:
-                du = spsolve(K, -r)
+                du = splu(K, permc_spec="MMD_ATA").solve(-r)
             except Exception:
                 return False, U, it
             if not np.all(np.isfinite(du)):

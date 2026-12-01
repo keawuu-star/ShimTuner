@@ -1,7 +1,9 @@
-> **本目录项目状态：长期闲置。** 拟合曲线优化方向暂未确定，相关功能暂缓；
-> 详见 [`STATUS.md`](STATUS.md)。
+> **项目状态：目标曲线反推已恢复为当前主线。** v1 采用离散阀片库 +
+> 分层接触/流固耦合正向模型，支持单向 v–F 目标、误差带/Pareto 候选、
+> 线性筛选与 vK/窗口载荷复核；详见 [`STATUS.md`](STATUS.md)。
 >
-> 注意：此说明仅针对 `ShimTuner/` 子目录；FlowSolver / DeflectionSolver 工具仍可运行。
+> 当前模型尚未包含连续有效流量面积、crossover 或预载/float；旧 Tk/HTML
+> 优化脚本仅保留为交互与历史参考。
 
 # 锥形阀片系数理论: Tapered Shim Factor Theory
 ## 单片阀片 One Shim

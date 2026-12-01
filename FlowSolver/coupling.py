@@ -51,7 +51,8 @@ class IterationSpec:
                  sector_load: bool | None = None,
                  sector_scale: bool | None = None,
                  nl_tol: float = 1e-6,
-                 valve_type: str = "mid"):
+                 valve_type: str = "mid",
+                 kernel: str = "layered2d"):
         self.alpha = float(alpha)
         self.tol_um = float(tol_um)
         self.max_iter = int(max_iter)
@@ -76,6 +77,10 @@ class IterationSpec:
         self.nl_tol = float(nl_tol)
         # 阀类型：mid（活塞阀，Q=A_eff·v） / base（底阀，Q=A_rod·v）
         self.valve_type = "base" if str(valve_type).lower() == "base" else "mid"
+        kernel = str(kernel).lower()
+        self.kernel = (kernel if kernel in
+                       ("auto", "axisymmetric", "layered2d")
+                       else "layered2d")
 
     def n_theta_eff(self) -> int:
         """分布载荷要分辨射流斑（σ≈w_port/2）：自动把 nθ 抬到 ≥48."""
@@ -92,7 +97,8 @@ class IterationSpec:
                     window_load=self.window_load,
                     window_contrast=self.window_contrast,
                     sector_reduction=self.sector_reduction,
-                    nl_tol=self.nl_tol, valve_type=self.valve_type)
+                    nl_tol=self.nl_tol, valve_type=self.valve_type,
+                    kernel=self.kernel)
 
 
 def sector_plan(piston, spec: IterationSpec):
@@ -122,12 +128,39 @@ def build_stack(layers_mm, piston, spec: IterationSpec) -> LayeredStack:
     layers_std = [ShimLayer(float(a), float(b), float(t))
                   for a, b, t in layers_mm]
     layers = list(reversed(layers_std))
+    kernel = getattr(spec, "kernel", "layered2d")
+    want_axisym = (kernel == "axisymmetric"
+                   or (kernel == "auto" and not spec.window_load))
+    if want_axisym and kernel == "auto" and int(spec.n_radial) > 24:
+        want_axisym = False
+        fallback_reason = (
+            f"radial mesh {spec.n_radial} exceeds axisymmetric fast-path "
+            "limit 24")
+    if want_axisym:
+        try:
+            from shim_layered_axisym import AxisymmetricLayeredStack
+            stack = AxisymmetricLayeredStack(
+                layers, n_elem_base_radial=spec.n_radial,
+                clamp_radius_mm=piston.seat_radius_mm,
+                nl=spec.nl, load_layer=len(layers) - 1)
+            stack.kernel_path = "axisymmetric"
+            stack.fallback_reason = None
+            return stack
+        except Exception as exc:  # noqa: BLE001
+            if kernel == "axisymmetric":
+                raise
+            fallback_reason = f"axisymmetric unavailable: {exc}"
+    elif kernel != "auto" or want_axisym or spec.window_load:
+        fallback_reason = None
     sector, n_theta = sector_plan(piston, spec)
-    return LayeredStack(layers, n_elem_base_radial=spec.n_radial,
-                        n_theta=n_theta,
-                        clamp_radius_mm=piston.seat_radius_mm,
-                        nl=spec.nl, sector=sector,
-                        load_layer=len(layers) - 1)
+    stack = LayeredStack(layers, n_elem_base_radial=spec.n_radial,
+                         n_theta=n_theta,
+                         clamp_radius_mm=piston.seat_radius_mm,
+                         nl=spec.nl, sector=sector,
+                         load_layer=len(layers) - 1)
+    stack.kernel_path = "layered2d"
+    stack.fallback_reason = fallback_reason
+    return stack
 
 
 def window_profile(piston, contrast=None):

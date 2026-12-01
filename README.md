@@ -16,7 +16,7 @@ Q ─▶ 流道几何 h=w+h_deck ─▶ 压力场 P(r) ─▶ 阀片挠度 w'(r)
 |---|---|---|
 | [`DeflectionSolver/`](DeflectionSolver/) | 压力场→挠度场：1D 环元 / 2D Mindlin / 2D vK / 2D 分层接触，Tk GUI + FastAPI + Electron 桌面版 | `deflection_checker.py`、`run-desktop.bat`、`ShimTuner.exe` |
 | [`FlowSolver/`](FlowSolver/) | 挠度场+流道→压力场：截流面积 + 射流效应 + 径向间隙流；Tk GUI + FastAPI + **Electron 桌面版（含耦合迭代模式）** | `flow_checker.py`、`run-desktop.bat`、`ShimTuner.exe` |
-| [`ShimTuner/`](ShimTuner/) | 物理文档、`.agents` 网格技能、遗留脚本 | `ShimTunerPhysics.md` |
+| [`ShimTuner/`](ShimTuner/) | 物理文档、目标曲线反推 CLI、`.agents` 网格技能与历史脚本 | `ShimTunerPhysics.md`、`optimize_curve.py` |
 | [`Dyno_data_and_what_it_tells_us_about_shim_tuning/`](Dyno_data_and_what_it_tells_us_about_shim_tuning/) | ThumperTalk 帖转存的技术参考（shim factor / tsf / crossover / 预载） | `ShimTuning_Dyno数据技术参考.md` |
 
 ## 一键启动（推荐）
@@ -58,6 +58,9 @@ cd ..
 python -X utf8 ShimTuner\fv_curve.py --direction both --csv fv_curve.csv
 python -X utf8 ShimTuner\fv_curve.py --x-axis q --points 6     # 改看 Q–F
 python -X utf8 ShimTuner\fv_curve.py --bypass-d 1.0 --bypass-n 2 # 常通孔旁通
+
+# 目标 v–F 曲线 → 离散阀片堆叠（目标 CSV：v_mps,F_N）
+python -X utf8 ShimTuner\optimize_curve.py --target ShimTuner\sample_target.csv --effort balanced --out optimization-result.json --csv fit.csv
 ```
 
 依赖：`numpy` / `scipy`；GUI 另需 `matplotlib`；后端需 `fastapi` / `uvicorn`。
@@ -109,4 +112,15 @@ python -m unittest discover -s tests -v # 后端回归 15 项
   `FlowSolver/projects/示例-前减震.json`）。
 * 端到端演示：`FlowSolver/backend /api/iterate` 调用 DeflectionSolver 的分层模型，
   默认 3 片堆叠、v=0.15 m/s 迭代收敛，F ≈ 146 N（第 1 片贴活塞、油压作用其底面）；Electron 冒烟
-  `npm run smoke` / `smoke:iterate` / `smoke:curve` / `smoke:rod` 均通过。
+  `npm run smoke` / `smoke:iterate` / `smoke:curve` / `smoke:rod` /
+  `smoke:optimize` 均通过。
+* **目标曲线反推**：Flow Studio「目标反推」模式与
+  `ShimTuner/optimize_curve.py` 支持单向 v–F、离散阀片库、增删/重排/换尺寸，
+  使用线性筛选、完整目标重排和 vK/窗口载荷复核。后台任务
+  `POST /api/optimize` 可轮询进度并取消，结果为 Pareto 候选而非单一黑盒答案。
+  典型轴对称工况可使用 1D 快路径筛选并由 2D 16×12 vK 终验；并行默认关闭，
+  用户可显式选择 Auto/2/4/6 个工作进程，缓存只存在于当前后端进程。
+  6 点 vK 平衡模式在当前开发机上从约 196 s 降至冷缓存并行中位 `28.70 s`；
+  快路径与冻结 2D 参考的最大力差实测 `0.18–0.31%`，最终结果仍由 2D 复核。
+  当前 v1 只优化现有模型中的层序、外径和厚度；crossover、预载/float
+  和连续有效流量面积尚未建模。

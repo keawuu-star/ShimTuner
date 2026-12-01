@@ -43,3 +43,11 @@
   当前选中的方案。
 
 示例：`示例-前减震.json`（两套阀片组 + 两套限流孔方案）。
+
+## 目标反推工况
+
+项目中的 `case.mode` 可为 `optimize`。此时 `case.input` 使用与
+`/api/optimize` 相同的 `target/catalog/search/screen/verify/acceleration` 字段保存
+目标曲线、离散阀片库、快路径/缓存和用户显式选择的并行进程数；套用候选后可将
+推荐堆叠保存为新的 `shim_stacks` 方案。
+旧四种模式的工程文件不需要迁移。

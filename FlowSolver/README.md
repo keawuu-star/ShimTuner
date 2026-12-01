@@ -66,10 +66,11 @@ Q ──▶ 活塞窗口(射流) ──▶ 截流面积 A_th ──▶ 径向间
 | 文件 | 内容 |
 |---|---|
 | `channel_flow.py` | 物理内核：`PistonSpec` / `FluidSpec` / `PowerLawGap` / `ArrayGap` / `solve_point` / `solve_split`（常通孔并联）/ `solve_curve`，自带数值自检 |
+| `optimization.py` | 目标 v–F 反推内核：离散片库、归一化误差带、确定性搜索、完整目标重排与高保真复核 |
 | `flow_checker.py` | Tk GUI（深色主题、双图、KPI/告警面板；含常通孔 Ø/个数/C_d） |
 | `couple_demo.py` | Q→w→P→w′ 定点迭代命令行演示 |
-| `backend/` | FastAPI 服务：`/api/health`、`/api/config`、`/api/analyze`、`/api/iterate` |
-| `desktop/` | Electron 桌面版（Flow Studio：单点求解 + 耦合迭代两种模式） |
+| `backend/` | FastAPI 服务：`/api/health`、`/api/config`、`/api/analyze`、`/api/iterate`、`/api/rod-curve`、可取消的 `/api/optimize` |
+| `desktop/` | Electron 桌面版（Flow Studio：单点 / 耦合 / Q–F / v–F / 目标反推） |
 | `run-desktop.bat` | 一键启动桌面版（自动建 venv / 装依赖 / 拉起后端） |
 | `tests/` | 后端数值回归 |
 
@@ -153,7 +154,8 @@ Tk GUI 与桌面端「活塞数据」中的**常通孔 Ø / 个数 / C_d**、
 7. **Newton 单次装配**：`_newton` 每次迭代只装配一次（同时得到 r 与 K），不再重复装配；
 8. **vK 装配缓存**：弯曲/剪切单元刚度、索引与 Gauss 数据预计算，只重算膜力非线性项；
 9. **接触活动集热启动（非线性）**：vK 求解沿用上次接触状态，减少外层循环；
-10. **`nl_tol`**：vK Newton 内层容差可放宽到 1e-4（默认 1e-6），再提速约 25%；
+10. **`nl_tol`**：逆优化终验默认 `1e-3`（与 `1e-4` 的力差 <0.05%）；
+    通用耦合接口仍默认 `1e-6`；
 11. **扇区降维（周期对称）**：载荷是 N 重周期（N 个均布窗口；轴对称载荷同样成立）时，
     只解 1/N 扇区 + 旋转周期约束 `u_s = R(2π/N)·u_m`，DOF 降为 1/N，结果与整环一致。
 
@@ -167,7 +169,9 @@ Tk GUI 与桌面端「活塞数据」中的**常通孔 Ø / 个数 / C_d**、
 | Q–F 曲线 6 点（桌面冒烟） | ≈30 s | **≈1 s** |
 | vK 单次 solve 12×12（n_steps=1） | ≈1293 ms | **≈350 ms** |
 | vK 耦合单点 12×12 | ≈16.7 s | **≈3.3 s**（nl_tol=1e-4）/ ≈4.2 s（1e-6） |
-| vK 耦合单点 16×12 | ≈25.9 s | **≈4.8 s**（nl_tol=1e-4） |
+| 2D vK 6 点 16×12（2026-12 热路径） | — | **≈7.4–8.0 s 总** |
+| 1D 轴对称 linear 6 点 | — | **≈0.02–0.03 s 总** |
+| 1D 轴对称 vK 6 点 | — | **≈0.20–0.23 s 总** |
 | 线性 + 窗口分布 12×48（扇区 6×8） | — | **≈0.05 s/点** |
 | **vK + 窗口分布 12×48（扇区 6×8）** | **≈183.6 s/点** | **≈3.0 s/点（≈60×）** |
 
@@ -199,7 +203,7 @@ run-desktop.bat            # 或: cd desktop && npm start
 
 * 后端由 Electron 主进程自动拉起（`python -m backend`，随机空闲端口，健康检查/重启）；
 * 渲染层手写 Canvas 图表（与 DeflectionSolver 桌面版同一 `chart.js`），零前端依赖；
-* **四种模式**：
+* **五种模式**：
   * 单点求解：活塞/油液/系数/幂律挠度场/工况 → `p(r)`、`F(v)`、KPI、损失分解；
   * 耦合迭代：阀片堆叠 + 迭代参数（α、容差、最大迭代、网格、vK 开关）→
     残差收敛曲线 + 收敛后的 `p(r)`、`w(r)`、F/KPI；
@@ -207,6 +211,14 @@ run-desktop.bat            # 或: cd desktop && npm start
     F(Q) 曲线 + 逐点迭代次数/残差 + 汇总 KPI；
   * **v–F 杆速**：流量由杆侵入油缸的体积速度决定 →
     `F(v)` 曲线（可加回弹分支）；`Q_valve/Q_rod` 为线性换算，只列在报告表格中；
+  * **目标反推**：编辑/导入目标 v–F，设置离散阀片库与搜索预算，后台搜索
+    可增删、重排、更换外径/厚度的有序堆叠；显示阶段进度、取消、Pareto
+    候选、目标/预测曲线与逐点误差，并可把候选套用或保存为项目方案；
+    「计算加速」默认关闭并行，可显式开启 Auto/2/4/6 个 2D 终验进程，
+    同时可关闭轴对称快路径或进程内缓存；
+
+![目标 v–F 反推工作台](doc/optimize_mode.png)
+
 * 导入/导出工况 JSON（`shimtuner-flow-case/1`），复制报告；
 * **避震项目管理**（侧栏「避震项目」）：
   * 新建 / 打开 / 保存 / 另存为项目；项目目录默认 `文档\ShimTunerProjects`；
@@ -216,7 +228,6 @@ run-desktop.bat            # 或: cd desktop && npm start
   * 读取项目时自动填回全部工况与方案，并读取 `project.reserved` 等**预留字段**；
     未识别字段原样保留，保存时不会丢失（可用于对接测功机/PLM）；
   * 示例文件：`FlowSolver/projects/示例-前减震.json`；
-* 冒烟测试：
 * **阀体设计（草图 / 工程图）**：顶栏「阀体设计」打开；
   * **草图**：圆 / 矩形 / 多段线绘制 + 角色标注（活塞外圆、杆孔、夹持圆、
     最大阀片外圆、窗口、常通孔），自动识别活塞/窗口/夹持/阀片参数；
@@ -238,6 +249,7 @@ npm run smoke           # 单点模式端到端（Electron + 渲染 + 后端）
 npm run smoke:iterate   # 耦合迭代模式端到端
 npm run smoke:curve     # Q–F 曲线模式端到端
 npm run smoke:rod       # v–F 杆速模式端到端
+npm run smoke:optimize  # 目标反推低预算端到端（任务、候选、套用）
 npm run smoke:design    # 阀体设计：草图识别 / 工程图 tab / 撤销 / 导出链路
 npm run smoke:project   # 项目管理：payload / 方案切换 / 预留字段读取
 npm run test:design     # design.js + valve-drawing.js 纯几何单测（Node）
@@ -360,6 +372,82 @@ Q_valve = (A_p − A_rod)·v   通过活塞阀的流量 ← 本求解器输入
 
 对应 Q_valve = 70.4 / 211.1 / 351.9 mL/s，Q_rod = 12.7 / 38.2 / 63.6 mL/s；
 每点内部仍是 Q→w→P→w′ 闭环迭代（压缩 6 点约 1 s）。
+
+## 目标 v–F 反推接口 `/api/optimize`
+
+给定单向目标曲线和离散阀片库，在小规模几何中搜索有序堆叠，使耦合模型算出的
+v–F 曲线逼近目标。候选允许增删片、重排顺序、更换外径和厚度；内径固定为夹持直径。
+第一版不拟合压缩/回弹双分支，也不把阀口、油液或夹持几何作为搜索变量。
+
+关键词义：
+
+* `target.points`：`v_mps`、`F_N`、可选 `weight/tolerance_pct`，至少 3 点；
+* `target.direction`：`compression` / `rebound`，默认压缩；
+* `catalog`：`d_in_mm`、`d_out_mm[]`、`t_mm[]`、`min_layers/max_layers/max_total_t_mm`；
+* `search`：`effort=fast|balanced|deep`、可复现 `seed`、可选 `max_evaluations/verify_top_k`；
+* `screen` / `verify`：两阶段的网格、耦合迭代、`nl` 和 `window_load` 参数。
+* `acceleration`：`fast_axisymmetric`、`cache`、`workers`；`workers=1` 为默认单进程，
+  `auto` 或 2/4/6 仅对彼此独立的 2D 终验候选并行。
+
+调用是后台任务：
+
+```text
+POST /api/optimize                    -> 202 {job_id, poll_url}
+GET  /api/optimize/{job_id}           -> queued/running/done/failed/cancelled + progress
+POST /api/optimize/{job_id}/cancel    -> 请求在当前候选/目标点边界安全停止
+```
+
+第一版只允许一个逆优化任务运行；任务期间其他 `/api/analyze|iterate|fv-curve|rod-curve`
+返回 409，状态、取消和健康检查仍可用。结果包含目标与预测曲线、逐点误差、收敛信息、
+候选评估数、Pareto 标签、最佳堆叠及模型能力。只有高保真复核成功的候选会标记为
+最终匹配；目标不可达时返回最佳努力方案并明确列出带外点。
+
+默认预算：快速 `100` 次筛选/前 2 名复核，平衡 `300` 次/前 5 名，深度 `900` 次/前 8 名。
+默认片库厚度 `0.10/0.15/0.20/0.25/0.30 mm`，1–5 片、最大总厚 2.0 mm；
+均可在请求中修改。默认目标是 ±10% 误差带；排序依次比较带外点数、带外 L2 偏差、
+归一化 RMSE、工程改动成本和稳定候选键。短名单始终保留原堆叠和每种层数的代表；
+快路径关闭时原堆叠还会额外进入一次 2D 终验。
+
+轴对称快路径与解析解及收敛 2D（nθ=48）一致；现有 2D 16×12 基准自身存在稳定的
+周向离散偏硬。为了让快路径用于候选排序时仍与项目冻结基准一致，快路径仅对力使用
+标定系数（线性 `1.092`、vK `1.0785`），结果标记为
+`axisymmetric-calibrated`；对外最终曲线仍只来自未标定的 2D 16×12 vK。
+
+当前开发机 6 点 vK 示例的实测：
+
+* 旧 2D 平衡流程约 `196 s`；
+* 新的轴对称筛选 + 显式终验进程、冷缓存 3 次基准：中位 `28.70 s`、
+  P90 `29.01 s`，结果 0/6 带外；
+* FEM 单曲线基准（存在机器波动）：轴对称 linear `0.02–0.03 s`、
+  vK `0.20–0.24 s`；现有 2D linear `0.06 s`、vK 16×12 `7.1–8.0 s`（6 点）；
+* 轴对称 vK 与 2D 16×12 的最大力差实测 `0.18–0.31%`，均低于 0.5% 门槛。
+* 相同输入复用进程内缓存：首次约 `8.35 s` 的低预算流程，第二次约 `0.004 s`。
+
+当前 `MODEL_CAPABILITIES` 明确标记 `effective_flow_area=false`、`crossover=false`、
+`preload_float=false`。这些物理机制补齐前，逆推结果只代表当前正向模型内的工程候选。
+CLI 目标 CSV 可直接写 `v_mps,F_N` 两列，也可追加 `weight,tolerance_pct`；
+带表头时接受 `v/v_mps`、`F/F_N`、`weight`、`tolerance_pct`。命令行入口为：
+
+```powershell
+python -X utf8 ..\ShimTuner\optimize_curve.py --target ..\ShimTuner\sample_target.csv --effort balanced --out optimization-result.json --csv fit.csv
+```
+
+终端可显式启用并行、关闭快路径或关闭缓存：
+
+```powershell
+python -X utf8 ..\ShimTuner\optimize_curve.py `
+  --target ..\ShimTuner\sample_target.csv --workers auto
+python -X utf8 ..\ShimTuner\optimize_curve.py `
+  --target ..\ShimTuner\sample_target.csv --no-axisym --no-cache
+```
+
+FEM 分项基准：
+
+```powershell
+cd desktop
+npm run bench:efficiency
+npm run bench:efficiency -- --optimize-runs 3   # 3 次完整优化 + 中位/P90
+```
 
 ## 阀体设计模式（草图 → 标注 → 参数识别）
 

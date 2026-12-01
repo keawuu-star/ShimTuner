@@ -35,6 +35,25 @@ const state = {
     schemes: { shim_stacks: [], restrictors: [] },
     active: { shim_stack: null, restrictor: null },
   },
+  optimize: {
+    target: [],
+    tolerancePct: 10,
+    direction: 'compression',
+    catalog: null,
+    search: { effort: 'balanced', seed: 20261201,
+      max_evaluations: null, verify_top_k: null },
+    screen: { n_radial: 12, n_theta: 12 },
+    verify: { nl: true, n_radial: 16, n_theta: 12, window_load: false },
+    acceleration: { fast_axisymmetric: true, cache: true, workers: 1 },
+    result: null,
+    selectedId: null,
+    jobId: null,
+    pollTimer: null,
+    cancelRequested: false,
+    dragIndex: null,
+    editingChart: false,
+    modelSignature: null,
+  },
 };
 
 window.__shimtunerState = () => ({
@@ -47,6 +66,8 @@ window.__shimtunerState = () => ({
   elapsedMs: state.last ? state.last.elapsed_ms : null,
   kpis: state.last && state.last.report
     ? state.last.report.kpis.map((k) => k.value) : [],
+  optimizeJob: state.optimize.jobId,
+  candidateCount: state.optimize.result?.candidates?.length || 0,
 });
 
 /* ------------------------------------------------------------------ */
@@ -196,6 +217,7 @@ function applyDefaults() {
     }));
     renderLayers();
   }
+  initOptimizeDefaults(cfg.optimize || {});
 }
 
 /* ------------------------------------------------------------------ */
@@ -228,6 +250,19 @@ function wireUi() {
       }
       if (el.id === 'importFile') return;
       if (el.id && el.id.startsWith('proj')) return;
+      if (el.closest?.('#optTargetRows')) return;
+      if (el.id && el.id.startsWith('opt')) {
+        if (state.optimize.result) {
+          invalidateOptimizeResult();
+          renderTargetEditor();
+        }
+        readOptimizeInputs();
+        if (state.mode === 'optimize' && !state.optimize.result) {
+          renderTargetEditor();
+        }
+        return;
+      }
+      invalidateOptimizeForModelChange();
       if (state.autoRun) scheduleRun();
     });
   });
@@ -255,6 +290,15 @@ function wireUi() {
       },
     });
   });
+  $('optAddPoint')?.addEventListener('click', addTargetPoint);
+  $('optResetTarget')?.addEventListener('click', resetTargetFromCurrent);
+  $('optImportCsv')?.addEventListener('click', () => $('optCsvFile').click());
+  $('optCsvFile')?.addEventListener('change', importTargetCsv);
+  $('optCancel')?.addEventListener('click', cancelOptimization);
+  $('optParallel')?.addEventListener('change', updateParallelControls);
+  $('optApply')?.addEventListener('click', applySelectedCandidate);
+  $('optSaveScheme')?.addEventListener('click', saveSelectedCandidateScheme);
+  wireTargetChart();
   wireProjectUi();
   $('errorClose').addEventListener('click', () => hideError());
   $('retryBtn').addEventListener('click', () => { hideError(); runAnalysis(true); });
@@ -267,6 +311,14 @@ function wireUi() {
 }
 
 function setMode(mode, doRun = true) {
+  if (doRun && state.running && state.mode === 'optimize' &&
+      mode === 'optimize') return;
+  if (doRun && state.mode === 'optimize' && state.running &&
+      mode !== 'optimize') {
+    showError(new Error('逆优化任务运行中；请等待完成或先取消任务'));
+    return;
+  }
+  if (mode === 'optimize') clearTimeout(state.debounce);
   state.mode = mode;
   document.querySelectorAll('.solver-btn[data-mode]').forEach((btn) => {
     btn.classList.toggle('active', btn.dataset.mode === mode);
@@ -274,23 +326,34 @@ function setMode(mode, doRun = true) {
   const single = mode === 'single';
   const curve = mode === 'curve';
   const rod = mode === 'rod';
+  const optimize = mode === 'optimize';
   $('gapPanel').classList.toggle('hidden', !single);
   $('opPanel').classList.toggle('hidden', !single);
   $('layerPanel').classList.toggle('hidden', single);
-  $('iterPanel').classList.toggle('hidden', single);
+  $('iterPanel').classList.toggle('hidden', single || optimize);
   $('curvePanel').classList.toggle('hidden', !curve);
   $('rodPanel').classList.toggle('hidden', !rod);
+  $('optimizePanel').classList.toggle('hidden', !optimize);
+  $('standardReportGrid').classList.toggle('hidden', optimize);
+  $('optimizeResultWrap').classList.toggle('hidden', !optimize);
   // 杆速模式下 Q(v) 为纯线性换算，不单独成图：F(v) 单图占满
   $('c2Card').classList.toggle('hidden', rod);
   $('chartsGrid').classList.toggle('single', rod);
+  $('runBtn').querySelector('span:last-of-type').textContent =
+    optimize ? '开始反推' : '运行';
   $('modeDesc').textContent = single
     ? '输入挠度场与活塞速度，求流道压力场与阻尼力。'
     : curve
       ? '沿速度序列逐点执行 Q→w→P→w′ 闭环迭代，输出 Q–F 曲线。'
       : rod
         ? 'Q 由杆速决定：Mid-valve Q=(A_p−A_rod)·v；Base-valve Q=A_rod·v（杆侵入体积）。'
-        : '给定阀片堆叠与流量，迭代 Q→w→P→w′ 直到残差收敛。';
-  if (doRun) runAnalysis(true);
+        : optimize
+          ? '目标 v–F → 离散片库搜索 → 完整目标重排 → vK/窗口载荷复核。'
+          : '给定阀片堆叠与流量，迭代 Q→w→P→w′ 直到残差收敛。';
+  if (doRun) {
+    if (optimize) prepareOptimizeMode();
+    else runAnalysis(true);
+  }
 }
 
 /* ------------------------------------------------------------------ */
@@ -332,6 +395,7 @@ function applyPistonParams(p) {
   if (p.bypass_n !== undefined && p.bypass_n !== null && $('pBypN')) {
     $('pBypN').value = p.bypass_n;
   }
+  invalidateOptimizeForModelChange();
 }
 
 function fluidInput() {
@@ -408,6 +472,56 @@ function collect() {
     if ($('rdRebound').checked) body.layers_rebound = layers;
     return body;
   }
+  if (state.mode === 'optimize') {
+    readOptimizeInputs();
+    return {
+      ...base,
+      layers: layersInput(),
+      valve_type: rodValveValue(),
+      target: {
+        points: state.optimize.target.map((p) => ({
+          v_mps: Number(p.v),
+          F_N: Number(p.F),
+          weight: Number(p.weight) > 0 ? Number(p.weight) : 1,
+          tolerance_pct: p.tolerance == null || p.tolerance === ''
+            ? null : Number(p.tolerance),
+        })),
+        tolerance_pct: state.optimize.tolerancePct,
+        direction: state.optimize.direction,
+      },
+      catalog: optimizeCatalog(),
+      search: {
+        effort: state.optimize.search.effort,
+        seed: state.optimize.search.seed,
+        max_evaluations: state.optimize.search.max_evaluations,
+        verify_top_k: state.optimize.search.verify_top_k,
+      },
+      acceleration: {
+        fast_axisymmetric: Boolean(
+          state.optimize.acceleration.fast_axisymmetric),
+        cache: Boolean(state.optimize.acceleration.cache),
+        workers: state.optimize.acceleration.workers,
+      },
+      screen: {
+        alpha: num('itAlpha'),
+        tol_um: num('itTol'),
+        max_iter: Math.round(num('itMax')),
+        nl: false,
+        n_radial: state.optimize.screen.n_radial,
+        n_theta: state.optimize.screen.n_theta,
+        window_load: $('optWindowLoad').checked,
+      },
+      verify: {
+        alpha: num('itAlpha'),
+        tol_um: num('itTol'),
+        max_iter: Math.round(num('itMax')),
+        nl: $('optVerifyNl').checked,
+        n_radial: state.optimize.verify.n_radial,
+        n_theta: state.optimize.verify.n_theta,
+        window_load: $('optWindowLoad').checked,
+      },
+    };
+  }
   return {
     ...base,
     layers: layersInput(),
@@ -416,6 +530,10 @@ function collect() {
 }
 
 function scheduleRun(delay = 380) {
+  if (state.mode === 'optimize') {
+    invalidateOptimizeForModelChange();
+    return;
+  }
   if (!state.autoRun) return;
   clearTimeout(state.debounce);
   state.debounce = setTimeout(() => runAnalysis(false), delay);
@@ -423,6 +541,15 @@ function scheduleRun(delay = 380) {
 
 async function runAnalysis(force) {
   if (!state.baseUrl) return;
+  if (state.mode === 'optimize') {
+    if (!force && !state.optimize.result) {
+      prepareOptimizeMode();
+      return;
+    }
+    if (state.optimize.target.length >= 3) await startOptimization();
+    else prepareOptimizeMode();
+    return;
+  }
   if (state.running) { state.queued = true; return; }
   if (!force && !state.autoRun) return;
   state.running = true;
@@ -490,11 +617,22 @@ function render(res) {
     // Q(v) 是纯线性换算，不再单独画图；F(v) 单图占满高度
     chartC1 = res.charts.force;
     badge1 = 'F(v)';
+  } else if (state.mode === 'optimize') {
+    chartC1 = res.charts.fit;
+    chartC2 = res.charts.error;
+    badge1 = '目标 / 候选';
+    badge2 = '误差 / 容差';
+    state.optimize.result = res;
+    $('c2Card').classList.remove('hidden');
+    $('chartsGrid').classList.remove('single');
+    $('standardReportGrid').classList.add('hidden');
+    $('optimizeResultWrap').classList.remove('hidden');
+    renderOptimizeCandidates();
   } else {
     chartC1 = res.charts.convergence; chartC2 = res.charts.deflection;
     badge1 = '残差'; badge2 = 'w(r)';
   }
-  renderChart('c1', chartC1, $('c1Title'));
+  if (chartC1) renderChart('c1', chartC1, $('c1Title'));
   if (chartC2) renderChart('c2', chartC2, $('c2Title'));
   $('c1Badge').textContent = badge1;
   $('c2Badge').textContent = badge2 || '';
@@ -608,6 +746,845 @@ function renderLayers() {
 }
 
 /* ------------------------------------------------------------------ */
+/* 目标 v–F 反推                                                       */
+/* ------------------------------------------------------------------ */
+function initOptimizeDefaults(cfg = {}) {
+  const catalog = cfg.catalog || {};
+  const incomingOd = Array.isArray(catalog.d_out_mm) && catalog.d_out_mm.length
+    ? catalog.d_out_mm : null;
+  $('optDirection').value = cfg.target?.direction || 'compression';
+  $('optTol').value = cfg.target?.tolerance_pct ?? 10;
+  $('optEffort').value = cfg.search?.effort || 'balanced';
+  $('optSeed').value = cfg.search?.seed ?? 20261201;
+  $('optMaxEval').value = cfg.search?.max_evaluations ?? '';
+  $('optVerifyK').value = cfg.search?.verify_top_k ?? '';
+  $('optOdList').value = (incomingOd || defaultOuterCatalog()).join(',');
+  $('optTList').value = (catalog.t_mm?.length
+    ? catalog.t_mm : [0.10, 0.15, 0.20, 0.25, 0.30]).join(',');
+  $('optMinLayers').value = catalog.min_layers ?? 1;
+  $('optMaxLayers').value = Math.max(
+    state.layers.length, catalog.max_layers ?? 5);
+  $('optMaxTotal').value = catalog.max_total_t_mm ?? 2.0;
+  $('optScreenNr').value = cfg.screen?.n_radial ?? 12;
+  $('optScreenNt').value = cfg.screen?.n_theta ?? 12;
+  $('optVerifyNr').value = cfg.verify?.n_radial ?? 16;
+  $('optVerifyNt').value = cfg.verify?.n_theta ?? 12;
+  $('optVerifyNl').checked = cfg.verify?.nl !== false;
+  $('optWindowLoad').checked = Boolean(cfg.verify?.window_load);
+  const acceleration = cfg.acceleration || {};
+  $('optFastAxisym').checked = acceleration.fast_axisymmetric !== false;
+  $('optCacheMode').checked = acceleration.cache !== false;
+  const workers = acceleration.workers ?? 1;
+  $('optParallel').checked = workers !== 1 && workers !== '1';
+  $('optWorkers').value = $('optParallel').checked ? String(workers) : 'auto';
+  updateParallelControls();
+  state.optimize.tolerancePct = Number($('optTol').value) || 10;
+  state.optimize.direction = $('optDirection').value;
+  readOptimizeInputs();
+  renderTargetRows();
+}
+
+function defaultOuterCatalog() {
+  const outer = Number($('pOuter')?.value) || 42;
+  const seat = Number($('pSeat')?.value) || 18;
+  const values = new Set(state.layers.map((l) => Number(l.dout)).filter(
+    (v) => Number.isFinite(v) && v > seat && v <= outer));
+  const first = Math.max(seat + 6, Math.ceil((seat + 2) / 2) * 2);
+  for (let d = first; d <= outer + 1e-9; d += 2) values.add(Number(d.toFixed(3)));
+  return [...values].sort((a, b) => a - b);
+}
+
+function parseNumberList(text) {
+  return String(text || '').split(/[,，;\s]+/)
+    .map((v) => Number(v.trim()))
+    .filter((v) => Number.isFinite(v) && v > 0);
+}
+
+function optimizeCatalog() {
+  const seat = Number($('pSeat').value);
+  const outerLimit = Number($('pOuter').value);
+  const ods = new Set(parseNumberList($('optOdList').value)
+    .filter((d) => d > seat && d <= outerLimit + 1e-9));
+  const thicknesses = new Set(parseNumberList($('optTList').value));
+  for (const layer of state.layers) {
+    if (Number(layer.dout) > seat && Number(layer.dout) <= outerLimit) {
+      ods.add(Number(layer.dout));
+    }
+    if (Number(layer.t) > 0) thicknesses.add(Number(layer.t));
+  }
+  const requestedMin = Math.max(
+    1, Math.round(Number($('optMinLayers').value) || 1));
+  const requestedMax = Math.max(
+    1, Math.round(Number($('optMaxLayers').value) || 5));
+  return {
+    d_in_mm: seat,
+    d_out_mm: [...ods].sort((a, b) => a - b),
+    t_mm: [...thicknesses].sort((a, b) => a - b),
+    min_layers: Math.min(12, requestedMin),
+    max_layers: Math.min(12, requestedMax),
+    max_total_t_mm: Number($('optMaxTotal').value) || 2.0,
+  };
+}
+
+function readOptimizeInputs() {
+  state.optimize.tolerancePct = Math.max(
+    0.1, Number($('optTol').value) || 10);
+  state.optimize.direction = $('optDirection').value === 'rebound'
+    ? 'rebound' : 'compression';
+  const maxEval = Number($('optMaxEval').value);
+  const verifyK = Number($('optVerifyK').value);
+  state.optimize.search = {
+    effort: $('optEffort').value,
+    seed: Math.max(0, Math.round(Number($('optSeed').value) || 0)),
+    max_evaluations: Number.isFinite(maxEval) && maxEval >= 20
+      ? Math.round(maxEval) : null,
+    verify_top_k: Number.isFinite(verifyK) && verifyK >= 1
+      ? Math.round(verifyK) : null,
+  };
+  state.optimize.catalog = optimizeCatalog();
+  state.optimize.screen = {
+    n_radial: Math.round(Number($('optScreenNr').value) || 12),
+    n_theta: Math.round(Number($('optScreenNt').value) || 12),
+  };
+  state.optimize.verify = {
+    nl: $('optVerifyNl').checked,
+    n_radial: Math.round(Number($('optVerifyNr').value) || 16),
+    n_theta: Math.round(Number($('optVerifyNt').value) || 12),
+    window_load: $('optWindowLoad').checked,
+  };
+  const parallel = $('optParallel').checked;
+  const workerValue = $('optWorkers').value || 'auto';
+  state.optimize.acceleration = {
+    fast_axisymmetric: $('optFastAxisym').checked,
+    cache: $('optCacheMode').checked,
+    workers: parallel
+      ? (workerValue === 'auto' ? 'auto' : Number(workerValue))
+      : 1,
+  };
+}
+
+function updateParallelControls() {
+  const enabled = Boolean($('optParallel')?.checked);
+  if ($('optWorkers')) $('optWorkers').disabled = !enabled;
+}
+
+function optimizeModelSignature() {
+  return JSON.stringify({
+    piston: pistonInput(),
+    fluid: fluidInput(),
+    coefficients: coefInput(),
+    layers: layersInput(),
+    valve_type: rodValveValue(),
+  });
+}
+
+function invalidateOptimizeForModelChange() {
+  if (state.mode !== 'optimize' || !state.optimize.result) return;
+  if (state.optimize.modelSignature
+      && optimizeModelSignature() === state.optimize.modelSignature) return;
+  invalidateOptimizeResult();
+  state.last = null;
+  renderTargetEditor();
+}
+
+function sortedTargetPoints() {
+  return state.optimize.target
+    .filter((p) => Number.isFinite(Number(p.v)) && Number(p.v) > 0)
+    .slice()
+    .sort((a, b) => Number(a.v) - Number(b.v));
+}
+
+function renderTargetRows() {
+  const wrap = $('optTargetRows');
+  wrap.innerHTML = '';
+  sortedTargetPoints().forEach((point, index) => {
+    const row = document.createElement('div');
+    row.className = 'target-point-row';
+    row.innerHTML =
+      `<span class="idx">${index + 1}</span>` +
+      `<input type="number" min="0.001" step="0.01" value="${Number(point.v)}" title="速度 m/s">` +
+      `<input type="number" min="0" step="1" value="${Number(point.F)}" title="目标力 N">` +
+      `<input type="number" min="0.001" step="0.5" value="${point.weight ?? 1}" title="权重">` +
+      `<input type="number" min="0.1" max="100" step="1" value="${point.tolerance ?? ''}" placeholder="%">` +
+      `<button type="button" title="删除目标点">✕</button>`;
+    const [v, force, weight, tolerance] = row.querySelectorAll('input');
+    const sync = () => {
+      invalidateOptimizeResult();
+      point.v = Number(v.value);
+      point.F = Number(force.value);
+      point.weight = Number(weight.value) || 1;
+      point.tolerance = tolerance.value === '' ? null : Number(tolerance.value);
+      if (!$('optTol').value) $('optTol').value = 10;
+      if (state.mode === 'optimize' && !state.optimize.result) {
+        state.optimize.target = sortedTargetPoints();
+        renderTargetEditor();
+      }
+    };
+    [v, force, weight, tolerance].forEach((el) => el.addEventListener('change', sync));
+    row.querySelector('button').addEventListener('click', () => {
+      invalidateOptimizeResult();
+      state.optimize.target = state.optimize.target.filter((p) => p !== point);
+      renderTargetRows();
+      renderTargetEditor();
+    });
+    wrap.appendChild(row);
+  });
+  if (!state.optimize.target.length) {
+    const empty = document.createElement('div');
+    empty.className = 'fem-hint';
+    empty.textContent = '尚无目标点。点击“当前曲线”生成，或导入 CSV。';
+    wrap.appendChild(empty);
+  }
+}
+
+function invalidateOptimizeResult() {
+  state.optimize.result = null;
+  state.optimize.selectedId = null;
+  $('optApply').disabled = true;
+  $('optSaveScheme').disabled = true;
+}
+
+function targetChartData() {
+  const points = sortedTargetPoints();
+  const tolerance = Math.max(0.1, Number($('optTol').value) || 10) / 100;
+  const xs = points.map((p) => Number(p.v));
+  const ys = points.map((p) => Number(p.F));
+  return {
+    title: '编辑目标 v–F（拖动圆点，双击空白添加）',
+    x_label: '杆速 v [m/s]',
+    y_label: '阻尼力 F [N]',
+    series: [
+      { id: 'target', label: '目标曲线', color: '#fbbf24',
+        dash: 'dash', width: 2.2, marker: 'circle', x: xs, y: ys },
+      { id: 'upper', label: `+${Number((tolerance * 100).toFixed(1))}% 容差`,
+        color: '#34d399',
+        dash: 'dot', width: 1.1, marker: 'none',
+        x: xs, y: ys.map((f) => f * (1 + tolerance)) },
+      { id: 'lower', label: `−${Number((tolerance * 100).toFixed(1))}% 容差`,
+        color: '#34d399',
+        dash: 'dot', width: 1.1, marker: 'none',
+        x: xs, y: ys.map((f) => Math.max(0, f * (1 - tolerance))) },
+    ],
+    markers: [],
+  };
+}
+
+function renderTargetEditor() {
+  if (state.mode !== 'optimize' || state.optimize.result) return;
+  state.optimize.editingChart = true;
+  renderWarnings([]);
+  $('headline').textContent = state.optimize.target.length >= 3
+    ? '编辑目标 v–F 曲线'
+    : '目标曲线至少需要 3 个点';
+  $('subline').textContent =
+    '目标反推 · 拖动圆点/表格编辑，完成后点击“开始反推”';
+  $('reportBadge').textContent = '目标准备';
+  $('elapsedBadge').textContent = '—';
+  $('c2Card').classList.add('hidden');
+  $('chartsGrid').classList.add('single');
+  $('optimizeResultWrap').classList.remove('hidden');
+  $('standardReportGrid').classList.add('hidden');
+  renderChart('c1', targetChartData(), $('c1Title'));
+  $('c1Badge').textContent = '可编辑目标';
+  renderOptimizeCandidates();
+}
+
+function chartPointData(event) {
+  const chart = state.charts.c1;
+  const geom = chart?.geom;
+  if (!geom) return null;
+  const rect = chart.canvas.getBoundingClientRect();
+  const mx = event.clientX - rect.left;
+  const my = event.clientY - rect.top;
+  const { PAD, plotW, plotH, xmin, xmax, ymin, ymax } = geom;
+  if (mx < PAD.l || mx > PAD.l + plotW || my < PAD.t || my > PAD.t + plotH) {
+    return null;
+  }
+  return {
+    v: xmin + ((mx - PAD.l) / plotW) * (xmax - xmin),
+    F: ymin + ((PAD.t + plotH - my) / plotH) * (ymax - ymin),
+    mx, my,
+  };
+}
+
+function nearestTargetIndex(data) {
+  const chart = state.charts.c1;
+  if (!chart?.geom) return -1;
+  const geom = chart.geom;
+  let best = -1;
+  let distance = Infinity;
+  state.optimize.target.forEach((point, index) => {
+    const px = geom.px(Number(point.v));
+    const py = geom.py(Number(point.F));
+    const d = Math.hypot(px - data.mx, py - data.my);
+    if (d < 16 && d < distance) {
+      best = index;
+      distance = d;
+    }
+  });
+  return best;
+}
+
+function wireTargetChart() {
+  const canvas = $('c1Canvas');
+  canvas.addEventListener('mousedown', (event) => {
+    if (state.mode !== 'optimize' || state.optimize.result ||
+        !state.optimize.editingChart) return;
+    const data = chartPointData(event);
+    if (!data) return;
+    const index = nearestTargetIndex(data);
+    if (index < 0) return;
+    state.optimize.dragIndex = index;
+    event.preventDefault();
+  });
+  canvas.addEventListener('mousemove', (event) => {
+    if (state.optimize.dragIndex == null ||
+        state.mode !== 'optimize' || state.optimize.result) return;
+    const data = chartPointData(event);
+    if (!data) return;
+    const point = state.optimize.target[state.optimize.dragIndex];
+    if (!point) return;
+    invalidateOptimizeResult();
+    point.v = Math.max(0.001, data.v);
+    point.F = Math.max(0, data.F);
+    renderTargetEditor();
+  });
+  const finish = () => {
+    if (state.optimize.dragIndex == null) return;
+    state.optimize.dragIndex = null;
+    state.optimize.target = sortedTargetPoints();
+    renderTargetRows();
+    renderTargetEditor();
+  };
+  canvas.addEventListener('mouseup', finish);
+  canvas.addEventListener('mouseleave', finish);
+  canvas.addEventListener('dblclick', (event) => {
+    if (state.mode !== 'optimize' || state.optimize.result) return;
+    const data = chartPointData(event);
+    if (!data) return;
+    const index = nearestTargetIndex(data);
+    if (index >= 0) {
+      invalidateOptimizeResult();
+      state.optimize.target.splice(index, 1);
+    } else {
+      invalidateOptimizeResult();
+      state.optimize.target.push({
+        v: Math.max(0.001, data.v),
+        F: Math.max(0, data.F),
+        weight: 1,
+        tolerance: null,
+      });
+      state.optimize.target = sortedTargetPoints();
+    }
+    renderTargetRows();
+    renderTargetEditor();
+  });
+  canvas.addEventListener('contextmenu', (event) => {
+    if (state.mode !== 'optimize' || state.optimize.result) return;
+    const data = chartPointData(event);
+    if (!data) return;
+    const index = nearestTargetIndex(data);
+    if (index >= 0) {
+      event.preventDefault();
+      invalidateOptimizeResult();
+      state.optimize.target.splice(index, 1);
+      renderTargetRows();
+      renderTargetEditor();
+    }
+  });
+}
+
+function addTargetPoint() {
+  invalidateOptimizeResult();
+  const points = sortedTargetPoints();
+  const maxV = points.length ? Number(points[points.length - 1].v) : 0.25;
+  const maxF = points.length ? Number(points[points.length - 1].F) : 200;
+  state.optimize.target.push({
+    v: Math.max(0.01, maxV + Math.max(0.02, maxV * 0.25)),
+    F: Math.max(0, maxF * 1.2),
+    weight: 1,
+    tolerance: null,
+  });
+  state.optimize.target = sortedTargetPoints();
+  renderTargetRows();
+  renderTargetEditor();
+}
+
+async function resetTargetFromCurrent() {
+  if (!state.baseUrl) return;
+  if (state.running) return;
+  readOptimizeInputs();
+  state.ready = false;
+  const direction = $('optDirection').value;
+  const body = {
+    layers: layersInput(),
+    piston: pistonInput(),
+    fluid: fluidInput(),
+    coefficients: coefInput(),
+    valve_type: rodValveValue(),
+    curve: {
+      ...iterationInput(),
+      nl: state.optimize.verify.nl,
+      n_radial: state.optimize.verify.n_radial,
+      n_theta: state.optimize.verify.n_theta,
+      window_load: state.optimize.verify.window_load,
+      v_min_mps: Number($('rdMin').value) || 0.05,
+      v_max_mps: Number($('rdMax').value) || 0.25,
+      n_points: Math.max(3, Math.round(Number($('rdPts').value) || 6)),
+    },
+  };
+  if (direction === 'rebound') body.layers_rebound = layersInput();
+  const run = $('runBtn');
+  run.disabled = true;
+  const label = run.querySelector('span:last-of-type');
+  const previous = label.textContent;
+  label.textContent = '生成当前曲线…';
+  try {
+    const res = await fetch(`${state.baseUrl}/api/rod-curve`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    });
+    const payload = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(payload.detail || `HTTP ${res.status}`);
+    const branch = payload.meta.branches[direction]
+      || payload.meta.branches.compression
+      || Object.values(payload.meta.branches)[0];
+    state.optimize.target = branch.points.map((p) => ({
+      v: Number(p.v_mps),
+      F: Number(p.F_N),
+      weight: 1,
+      tolerance: null,
+    }));
+    state.optimize.result = null;
+    state.optimize.selectedId = null;
+    state.optimize.direction = direction;
+    renderTargetRows();
+    renderTargetEditor();
+    hideError();
+  } catch (err) {
+    showError(err);
+  } finally {
+    run.disabled = false;
+    label.textContent = previous;
+    state.ready = true;
+  }
+}
+
+function parseTargetCsv(text) {
+  const rows = [];
+  const lines = String(text || '').replace(/^\uFEFF/, '').split(/\r?\n/);
+  for (const raw of lines) {
+    const line = raw.trim();
+    if (!line || line.startsWith('#')) continue;
+    const cells = line.split(/[,;\t]+/).map((x) => x.trim());
+    const v = Number(cells[0]);
+    const force = Number(cells[1]);
+    if (!Number.isFinite(v) || !Number.isFinite(force)) continue;
+    const weight = Number(cells[2]);
+    const tolerance = Number(cells[3]);
+    rows.push({
+      v,
+      F: force,
+      weight: Number.isFinite(weight) && weight > 0 ? weight : 1,
+      tolerance: Number.isFinite(tolerance) && tolerance > 0
+        ? tolerance : null,
+    });
+  }
+  return rows;
+}
+
+function importTargetCsv(event) {
+  const file = event.target.files?.[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = () => {
+    try {
+      const points = parseTargetCsv(reader.result);
+      if (points.length < 3) throw new Error('目标 CSV 至少需要 3 个有效 v,F 行');
+      const sorted = points.sort((a, b) => a.v - b.v);
+      for (let i = 1; i < sorted.length; i += 1) {
+        if (Math.abs(sorted[i].v - sorted[i - 1].v) < 1e-12) {
+          throw new Error(`目标 CSV 速度重复: ${sorted[i].v}`);
+        }
+      }
+      if (sorted.some((p) => p.v <= 0 || p.F < 0)) {
+        throw new Error('目标 CSV 要求 v>0 且 F≥0');
+      }
+      state.optimize.target = sorted;
+      state.optimize.result = null;
+      state.optimize.selectedId = null;
+      renderTargetRows();
+      renderTargetEditor();
+      hideError();
+    } catch (err) {
+      showError(err);
+    }
+  };
+  reader.readAsText(file, 'utf-8');
+  event.target.value = '';
+}
+
+function prepareOptimizeMode() {
+  state.ready = false;
+  readOptimizeInputs();
+  if (state.optimize.result) {
+    render(state.optimize.result);
+    state.ready = true;
+    return;
+  }
+  if (!state.optimize.target.length) {
+    resetTargetFromCurrent();
+    return;
+  }
+  renderTargetRows();
+  renderTargetEditor();
+  state.ready = true;
+}
+
+function setOptimizeRunning(running) {
+  state.running = running;
+  document.querySelectorAll('.sidebar input, .sidebar select, .sidebar button')
+    .forEach((el) => {
+      if (running) {
+        if (el.id === 'optCancel') return;
+        el.dataset.optimizeWasDisabled = el.disabled ? '1' : '0';
+        el.disabled = true;
+      } else if (el.dataset.optimizeWasDisabled !== undefined) {
+        el.disabled = el.dataset.optimizeWasDisabled === '1';
+        delete el.dataset.optimizeWasDisabled;
+      }
+    });
+  $('runBtn').disabled = running;
+  $('optCancel').classList.toggle('hidden', !running);
+  $('optProgressWrap').classList.toggle('hidden', !running);
+  if (!running) clearInterval(state.timer);
+}
+
+function renderOptimizeProgress(payload) {
+  const pct = Math.round(Math.max(0, Math.min(1, Number(payload.progress) || 0)) * 100);
+  $('optProgressWrap').classList.remove('hidden');
+  $('optProgressText').textContent =
+    payload.message || payload.stage || '优化中…';
+  $('optProgressPct').textContent = `${pct}%`;
+  $('optProgressBar').style.width = `${pct}%`;
+  const best = payload.best_summary;
+  $('optProgressBest').textContent = best
+    ? `当前 #${best.n_layers || (best.layers || []).length} 片 · ` +
+      `RMSE ${(Number(best.rmse_normalized || 0) * 100).toFixed(1)}% · ` +
+      `带外 ${best.out_of_band_count ?? '—'}`
+    : '';
+  $('elapsedBadge').textContent =
+    `${payload.stage || '优化中'} · ${pct}%`;
+}
+
+async function startOptimization() {
+  if (!state.baseUrl || state.running) return;
+  readOptimizeInputs();
+  state.optimize.target = sortedTargetPoints();
+  if (state.optimize.target.length < 3) {
+    showError(new Error('目标曲线至少需要 3 个点'));
+    return;
+  }
+  state.optimize.result = null;
+  state.optimize.selectedId = null;
+  state.optimize.cancelRequested = false;
+  state.ready = false;
+  renderOptimizeCandidates();
+  setOptimizeRunning(true);
+  renderOptimizeProgress({ progress: 0, message: '正在创建逆优化任务…' });
+  $('runBtn').querySelector('span:last-of-type').textContent = '优化中…';
+  try {
+    const res = await fetch(`${state.baseUrl}/api/optimize`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(collect()),
+    });
+    const payload = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(payload.detail || `HTTP ${res.status}`);
+    state.optimize.jobId = payload.job_id;
+    state.optimize.modelSignature = optimizeModelSignature();
+    hideError();
+    pollOptimization(payload.job_id);
+  } catch (err) {
+    setOptimizeRunning(false);
+    $('runBtn').querySelector('span:last-of-type').textContent = '开始反推';
+    showError(err);
+  }
+}
+
+async function pollOptimization(jobId) {
+  clearTimeout(state.optimize.pollTimer);
+  try {
+    const res = await fetch(`${state.baseUrl}/api/optimize/${jobId}`);
+    const payload = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(payload.detail || `HTTP ${res.status}`);
+    if (state.optimize.jobId !== jobId) return;
+    renderOptimizeProgress(payload);
+    if (payload.status === 'done') {
+      state.optimize.jobId = null;
+      setOptimizeRunning(false);
+      state.ready = true;
+      $('runBtn').querySelector('span:last-of-type').textContent = '再次反推';
+      state.optimize.result = payload.result || null;
+      state.optimize.selectedId = payload.result?.best?.id || null;
+      if (payload.result) render(payload.result);
+      $('optProgressText').textContent = '优化完成';
+      return;
+    }
+    if (payload.status === 'failed') {
+      state.optimize.jobId = null;
+      setOptimizeRunning(false);
+      $('runBtn').querySelector('span:last-of-type').textContent = '重新反推';
+      throw new Error(payload.error || payload.message || '优化失败');
+    }
+    if (payload.status === 'cancelled') {
+      state.optimize.jobId = null;
+      setOptimizeRunning(false);
+      $('runBtn').querySelector('span:last-of-type').textContent = '开始反推';
+      $('optProgressText').textContent = '任务已取消（未生成候选结果）';
+      state.ready = true;
+      hideError();
+      return;
+    }
+    state.optimize.pollTimer = setTimeout(
+      () => pollOptimization(jobId), 500);
+  } catch (err) {
+    state.optimize.jobId = null;
+    setOptimizeRunning(false);
+    showError(err);
+  }
+}
+
+async function cancelOptimization() {
+  const id = state.optimize.jobId;
+  if (!id) return;
+  state.optimize.cancelRequested = true;
+  $('optCancel').disabled = true;
+  try {
+    const res = await fetch(`${state.baseUrl}/api/optimize/${id}/cancel`, {
+      method: 'POST',
+    });
+    const payload = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(payload.detail || `HTTP ${res.status}`);
+    renderOptimizeProgress(payload);
+  } catch (err) {
+    showError(err);
+  } finally {
+    $('optCancel').disabled = false;
+  }
+}
+
+function selectedOptimizeCandidate() {
+  const result = state.optimize.result;
+  if (!result) return null;
+  return (result.candidates || []).find(
+    (c) => c.id === state.optimize.selectedId) || result.best || null;
+}
+
+function renderExecutionMeta(meta) {
+  const target = $('optExecutionMeta');
+  if (!target) return;
+  const execution = meta?.execution || meta?.performance || {};
+  if (!execution || Object.keys(execution).length === 0) {
+    const parallel = $('optParallel').checked;
+    const workers = parallel ? $('optWorkers').value : '1';
+    const kernel = $('optFastAxisym').checked ? '轴对称快路径' : '仅 2D';
+    const cache = $('optCacheMode').checked ? '缓存开启' : '缓存关闭';
+    target.textContent =
+      `执行策略：${kernel} + 2D 终验 · workers=${workers} · ${cache}`;
+    target.classList.remove('warn');
+    return;
+  }
+  const parts = [];
+  const kernelPaths = Array.isArray(execution.kernel_paths)
+    ? execution.kernel_paths : [];
+  const kernel = execution.kernel_path || execution.kernel
+    || (kernelPaths.length ? kernelPaths.join(' → ') : null)
+    || meta?.kernel_path || '自动';
+  const workers = execution.workers ?? (
+    $('optParallel').checked ? $('optWorkers').value : 1);
+  parts.push(`执行策略：${kernel} · workers=${workers}`);
+  if (execution.cache_enabled === false) parts.push('缓存：关闭');
+  const cache = execution.cache || {};
+  const hits = cache.hits ?? execution.cache_hits;
+  const misses = cache.misses ?? execution.cache_misses;
+  if (hits !== undefined || misses !== undefined) {
+    parts.push(`缓存：命中 ${hits ?? 0} / 未命中 ${misses ?? 0}`);
+  }
+  const timings = execution.timings_ms || execution.stage_ms || {};
+  const timingText = Object.entries(timings)
+    .filter(([, value]) => Number.isFinite(Number(value)))
+    .map(([key, value]) => `${key} ${(Number(value) / 1000).toFixed(2)}s`);
+  if (timingText.length) parts.push(`阶段：${timingText.join(' · ')}`);
+  const calibration = execution.axisym_calibration || {};
+  if (Number.isFinite(Number(calibration.force_factor))) {
+    parts.push(
+      `快路径标定：×${Number(calibration.force_factor).toFixed(3)} → ` +
+      `${calibration.reference || '2D 参考'}`);
+  }
+  const delta = execution.reference_max_force_delta_pct
+    ?? execution.max_reference_delta_pct;
+  if (delta !== undefined && Number.isFinite(Number(delta))) {
+    parts.push(`快路径最大力偏差：${Number(delta).toFixed(3)}%`);
+  }
+  const fallbacks = [
+    ...(execution.fallbacks || execution.fast_path_fallbacks || []),
+  ];
+  if (execution.fallback_reason) fallbacks.push(execution.fallback_reason);
+  if (fallbacks.length) {
+    const reasons = fallbacks.map((x) =>
+      typeof x === 'string' ? x : (x.reason || x.message || JSON.stringify(x)));
+    parts.push(`2D 回退：${reasons.slice(0, 3).join('；')}`);
+  }
+  const warnings = execution.warnings || [];
+  if (warnings.length) parts.push(`告警：${warnings.slice(0, 3).join('；')}`);
+  target.textContent = parts.join('\n');
+  target.classList.toggle(
+    'warn', fallbacks.length > 0 || warnings.length > 0);
+}
+
+function renderOptimizeCandidates() {
+  const wrap = $('optCandidateRows');
+  if (!wrap) return;
+  const result = state.optimize.result;
+  wrap.innerHTML = '';
+  if (!result) {
+    renderExecutionMeta(null);
+    $('optCandidateDetail').textContent =
+      '目标点 ≥3 后点击“开始反推”。默认使用线性筛选、完整目标重排与高保真复核。';
+    $('optApply').disabled = true;
+    $('optSaveScheme').disabled = true;
+    return;
+  }
+  renderExecutionMeta(result.meta);
+  const selected = selectedOptimizeCandidate();
+  for (const candidate of result.candidates || []) {
+    const row = document.createElement('tr');
+    row.classList.toggle('selected', candidate.id === selected?.id);
+    const labels = candidate.pareto_labels || [];
+    row.innerHTML =
+      `<td><div class="candidate-name">${escapeHtml(candidate.id)}` +
+      labels.slice(0, 2).map((x) => `<span class="pareto-chip">${escapeHtml(x)}</span>`).join('') +
+      `</div></td>` +
+      `<td class="cell-geo">${escapeHtml((candidate.layers || []).map(
+        (l) => `Ø${l.d_out_mm}×${l.t_mm}`).join(' / '))}</td>` +
+      `<td class="cell-h">${(Number(candidate.metrics?.rmse_normalized || 0) * 100).toFixed(2)}%</td>` +
+      `<td>${candidate.metrics?.out_of_band_count ?? '—'}</td>` +
+      `<td>${Number(candidate.engineering_cost || 0).toFixed(2)}</td>`;
+    row.addEventListener('click', () => {
+      state.optimize.selectedId = candidate.id;
+      renderOptimizeCandidates();
+      renderSelectedCandidateCharts();
+    });
+    wrap.appendChild(row);
+  }
+  if (!selected) return;
+  const rows = selected.metrics?.points || [];
+  const detail = [
+    `候选 ${selected.id} · ${selected.fidelity === 'verify' ? '高保真复核' : '筛选/最佳努力'}`,
+    `层数 ${selected.n_layers} · 总厚 ${Number(selected.total_t_mm).toFixed(2)} mm`,
+    ...rows.map((p) =>
+      `v=${Number(p.v_mps).toFixed(3)}  F=${Number(p.predicted_F_N).toFixed(1)}` +
+      ` / ${Number(p.target_F_N).toFixed(1)} N  误差 ${Number(p.relative_error_pct).toFixed(1)}%` +
+      `  ${p.within_band ? '✓' : '×'}`),
+    '',
+    '堆叠（第 1 片贴活塞）:',
+    ...selected.layers.map((l, i) =>
+      `${i + 1}. Ø${l.d_out_mm} × Ø${l.d_in_mm} × ${l.t_mm} mm`),
+  ].join('\n');
+  $('optCandidateDetail').textContent = detail;
+  $('optApply').disabled = false;
+  $('optSaveScheme').disabled = false;
+}
+
+function candidateChartData(candidate) {
+  const rows = candidate?.metrics?.points || [];
+  const xs = rows.map((p) => Number(p.v_mps));
+  return {
+    fit: {
+      title: '目标 v–F 与所选候选',
+      x_label: '杆速 v [m/s]', y_label: '阻尼力 F [N]',
+      series: [
+        { id: 'target', label: '目标曲线', color: '#fbbf24',
+          dash: 'dash', width: 2.2, marker: 'circle',
+          x: xs, y: rows.map((p) => Number(p.target_F_N)) },
+        { id: 'candidate', label: '候选正向曲线', color: '#22d3ee',
+          dash: 'solid', width: 2.2, marker: 'none',
+          x: xs, y: rows.map((p) => Number(p.predicted_F_N)) },
+      ],
+      markers: [],
+    },
+    error: {
+      title: '逐点相对误差与容差',
+      x_label: '杆速 v [m/s]', y_label: '相对误差 [%]',
+      series: [
+        { id: 'error', label: '候选误差', color: '#fb7185',
+          dash: 'solid', width: 2.0, marker: 'circle',
+          x: xs, y: rows.map((p) => Number(p.relative_error_pct)) },
+        { id: 'tolerance', label: '容差带', color: '#34d399',
+          dash: 'dash', width: 1.5, marker: 'none',
+          x: xs, y: rows.map((p) => Number(p.tolerance_pct)) },
+      ],
+      markers: [],
+    },
+  };
+}
+
+function renderSelectedCandidateCharts() {
+  const candidate = selectedOptimizeCandidate();
+  if (!candidate) return;
+  const charts = candidateChartData(candidate);
+  $('c2Card').classList.remove('hidden');
+  $('chartsGrid').classList.remove('single');
+  renderChart('c1', charts.fit, $('c1Title'));
+  renderChart('c2', charts.error, $('c2Title'));
+  $('c1Badge').textContent = '目标 / 候选';
+  $('c2Badge').textContent = '误差 / 容差';
+}
+
+function applySelectedCandidate() {
+  const candidate = selectedOptimizeCandidate();
+  if (!candidate) return;
+  state.layers = candidate.layers.map((l) => ({
+    din: Number(l.d_in_mm), dout: Number(l.d_out_mm), t: Number(l.t_mm),
+  }));
+  renderLayers();
+  const rows = candidate.metrics?.points || [];
+  if (rows.length >= 2) {
+    $('rdMin').value = Math.min(...rows.map((p) => Number(p.v_mps)));
+    $('rdMax').value = Math.max(...rows.map((p) => Number(p.v_mps)));
+    $('rdPts').value = rows.length;
+  }
+  setMode('rod', true);
+}
+
+function saveSelectedCandidateScheme() {
+  const candidate = selectedOptimizeCandidate();
+  if (!candidate) return;
+  ensureSchemes();
+  const id = schemeId('stack');
+  const name = `反推-${candidate.pareto_labels?.[0] || candidate.id}`;
+  state.project.schemes.shim_stacks.push({
+    id,
+    name,
+    layers: clone(candidate.layers),
+    optimization: {
+      candidate_id: candidate.id,
+      metrics: clone(candidate.metrics || {}),
+    },
+  });
+  // Keep the current input scheme active. projectPayload() synchronizes the
+  // active scheme from the editor and would otherwise overwrite the saved
+  // candidate with the still-unchanged base stack.
+  renderSchemeLists();
+  $('projStackName').value = name;
+  updateProjectBadge(state.project.path, $('projName').value);
+  $('optSaveScheme').textContent = '已保存为方案';
+  setTimeout(() => { $('optSaveScheme').textContent = '保存为方案'; }, 1200);
+}
+
+/* ------------------------------------------------------------------ */
 /* 导入 / 导出                                                         */
 /* ------------------------------------------------------------------ */
 function exportCase() {
@@ -640,6 +1617,7 @@ function importCaseFile(event) {
   reader.onload = () => {
     try {
       const data = JSON.parse(reader.result);
+      if (data.mode) setMode(data.mode, false);
       applyCase(data.input || data);
       hideError();
       runAnalysis(true);
@@ -706,6 +1684,49 @@ function applyCase(input) {
     if (cv.nl !== undefined) $('itNl').checked = Boolean(cv.nl);
     if (cv.window_load !== undefined || cv.sector_load !== undefined)
       $('secLoad').checked = Boolean(cv.window_load || cv.sector_load);
+  }
+  if (input.target && input.catalog) {
+    const target = input.target;
+    const catalog = input.catalog;
+    $('optDirection').value = target.direction === 'rebound'
+      ? 'rebound' : 'compression';
+    $('optTol').value = target.tolerance_pct ?? 10;
+    $('optOdList').value = (catalog.d_out_mm || []).join(',');
+    $('optTList').value = (catalog.t_mm || []).join(',');
+    $('optMinLayers').value = catalog.min_layers ?? 1;
+    $('optMaxLayers').value = catalog.max_layers ?? 5;
+    $('optMaxTotal').value = catalog.max_total_t_mm ?? 2;
+    const search = input.search || {};
+    $('optEffort').value = search.effort || 'balanced';
+    $('optSeed').value = search.seed ?? 20261201;
+    $('optMaxEval').value = search.max_evaluations ?? '';
+    $('optVerifyK').value = search.verify_top_k ?? '';
+    const screen = input.screen || {};
+    const verify = input.verify || {};
+    $('optScreenNr').value = screen.n_radial ?? 12;
+    $('optScreenNt').value = screen.n_theta ?? 12;
+    $('optVerifyNr').value = verify.n_radial ?? 16;
+    $('optVerifyNt').value = verify.n_theta ?? 12;
+    $('optVerifyNl').checked = verify.nl !== false;
+    $('optWindowLoad').checked =
+      Boolean((verify.window_load ?? screen.window_load));
+    const acceleration = input.acceleration || {};
+    $('optFastAxisym').checked = acceleration.fast_axisymmetric !== false;
+    $('optCacheMode').checked = acceleration.cache !== false;
+    const workers = acceleration.workers ?? 1;
+    $('optParallel').checked = workers !== 1 && workers !== '1';
+    $('optWorkers').value = $('optParallel').checked ? String(workers) : 'auto';
+    updateParallelControls();
+    state.optimize.target = (target.points || []).map((p) => ({
+      v: Number(p.v_mps ?? p.v),
+      F: Number(p.F_N ?? p.F),
+      weight: Number(p.weight ?? 1),
+      tolerance: p.tolerance_pct == null ? null : Number(p.tolerance_pct),
+    })).sort((a, b) => a.v - b.v);
+    state.optimize.result = null;
+    state.optimize.selectedId = null;
+    readOptimizeInputs();
+    renderTargetRows();
   }
   const vt = input.valve_type || (input.curve && input.curve.valve_type);
   if (vt) setRodValve(vt);
@@ -855,6 +1876,7 @@ function selectScheme(kind, id, doRun = true) {
   state.project.active[ACTIVE_KEY[kind]] = id;
   applyActiveSchemes();
   renderSchemeLists();
+  invalidateOptimizeForModelChange();
   if (doRun && state.autoRun) scheduleRun();
 }
 
@@ -970,7 +1992,8 @@ function applyProject(data, filePath) {
     if (data.valve_type) setRodValve(data.valve_type);
     state.project.path = filePath || state.project.path;
     updateProjectBadge(filePath, '');
-    if (state.autoRun) scheduleRun();
+    if (state.mode === 'optimize') prepareOptimizeMode();
+    else if (state.autoRun) scheduleRun();
     return;
   }
   const proj = data.project || {};
@@ -1031,16 +2054,29 @@ function applyProject(data, filePath) {
   applyActiveSchemes();
   renderSchemeLists();
   updateProjectBadge(filePath, proj.name);
-  if (state.autoRun) scheduleRun();
+  if (state.mode === 'optimize') prepareOptimizeMode();
+  else if (state.autoRun) scheduleRun();
 }
 
 function newProject() {
+  if (state.running) {
+    showError(new Error('逆优化任务运行中，不能新建项目'));
+    return;
+  }
   state.project.path = null;
   state.project.createdAt = null;
   state.project.reserved = {};
   state.project.extra = {};
   state.project.schemes = { shim_stacks: [], restrictors: [] };
   state.project.active = { shim_stack: null, restrictor: null };
+  clearTimeout(state.optimize.pollTimer);
+  state.optimize.target = [];
+  state.optimize.result = null;
+  state.optimize.selectedId = null;
+  state.optimize.jobId = null;
+  state.optimize.modelSignature = null;
+  state.last = null;
+  renderTargetRows();
   $('projName').value = '';
   $('projVehicle').value = '';
   $('projPos').value = 'front';
@@ -1050,6 +2086,7 @@ function newProject() {
   ensureSchemes();
   updateProjectBadge(null, '');
   refreshProjectList();
+  if (state.mode === 'optimize') prepareOptimizeMode();
 }
 
 async function saveProject(saveAs = false) {
@@ -1153,6 +2190,39 @@ window.__shimtunerProject = {
   apply: applyProject,
   meta: projectMeta,
   schemes: () => clone(schemes()),
+};
+
+window.__shimtunerOptimize = {
+  prepare: prepareOptimizeMode,
+  run: startOptimization,
+  parseCsv: parseTargetCsv,
+  selected: () => clone(selectedOptimizeCandidate()),
+  applyLayers(layers) {
+    if (!Array.isArray(layers) || !layers.length) return false;
+    state.layers = layers.map((l) => ({
+      din: Number(l.d_in_mm),
+      dout: Number(l.d_out_mm),
+      t: Number(l.t_mm),
+    }));
+    renderLayers();
+    setMode('rod', true);
+    return true;
+  },
+  async runLowBudget() {
+    $('optEffort').value = 'fast';
+    $('optMaxEval').value = '20';
+    $('optVerifyK').value = '2';
+    $('optScreenNr').value = '8';
+    $('optScreenNt').value = '8';
+    $('optVerifyNr').value = '8';
+    $('optVerifyNt').value = '8';
+    $('optVerifyNl').checked = false;
+    $('optCacheMode').checked = true;
+    updateParallelControls();
+    readOptimizeInputs();
+    await resetTargetFromCurrent();
+    await startOptimization();
+  },
 };
 
 function copyReport() {

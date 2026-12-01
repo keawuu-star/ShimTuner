@@ -29,9 +29,10 @@ if _DEFL not in sys.path:
     sys.path.append(_DEFL)
 
 import channel_flow as cf  # noqa: E402
+import optimization as opt  # noqa: E402
 from .schemas import AnalyzeRequest  # noqa: E402
 
-BACKEND_VERSION = "1.0.0"
+BACKEND_VERSION = "1.2.0"
 
 PALETTE = dict(bg="#060a12", panel="#0d1626", accent="#38bdf8",
                accent2="#22d3ee", warn="#fbbf24", danger="#f87171",
@@ -315,10 +316,34 @@ def config() -> dict[str, Any]:
                                  sector_load=False, sector_scale=True,
                                  nl_tol=1e-6),
                     curve=dict(v_min_mps=0.02, v_max_mps=0.50,
-                               n_points=6)),
+                               n_points=6),
+                    optimize=dict(
+                        target=dict(tolerance_pct=10.0,
+                                    direction="compression"),
+                        catalog=dict(
+                            d_in_mm=18.0,
+                            d_out_mm=[30.0, 32.0, 34.0, 36.0,
+                                      38.0, 40.0, 42.0],
+                            t_mm=[0.10, 0.15, 0.20, 0.25, 0.30],
+                            min_layers=1, max_layers=5,
+                            max_total_t_mm=2.0),
+                        search=dict(effort="balanced", seed=20261201),
+                        acceleration=dict(
+                            fast_axisymmetric=True, cache=True, workers=1),
+                        screen=dict(nl=False, n_radial=12, n_theta=12,
+                                    window_load=False),
+                        verify=dict(nl=True, n_radial=16, n_theta=12,
+                                    window_load=False),
+                    )),
         limits=dict(grid_points=dict(min=50, max=4000, default=400),
                     n_points=dict(min=2, max=200, default=21),
-                    max_iter=dict(min=1, max=100, default=25)))
+                    max_iter=dict(min=1, max=100, default=25),
+                    optimize=dict(target_points=dict(min=3, max=30,
+                                                     default=6),
+                                  evaluations=dict(min=20, max=5000,
+                                                   default=300),
+                                  verify_top_k=dict(min=1, max=30,
+                                                    default=5))))
 
 
 
@@ -718,3 +743,205 @@ def rod_curve(req) -> dict[str, Any]:
         meta=dict(kinematics=kin, branches=branches, valve_type=vt,
                   total_ok=total_ok, total_pts=total_pts,
                   v_mps=list(vs), q_valve_mL_s=q_valve, q_rod_mL_s=q_rod))
+
+
+# ------------------------------------------------------------
+# 目标 v–F 反推（约束校验 + 核心适配）
+# ------------------------------------------------------------
+def _optimize_spec_from(par, coef, valve_type: str,
+                        kernel: str = "layered2d") -> cp.IterationSpec:
+    spec = cp.IterationSpec(
+        alpha=par.alpha,
+        tol_um=par.tol_um,
+        max_iter=par.max_iter,
+        relax_step_um=par.relax_step_um,
+        nl=par.nl,
+        n_radial=par.n_radial,
+        n_theta=par.n_theta,
+        C_d=coef.C_d,
+        C_f=coef.C_f,
+        window_load=par.window_load,
+        window_contrast=par.window_contrast,
+        sector_reduction=par.sector_reduction,
+        nl_tol=par.nl_tol,
+        valve_type=valve_type,
+        kernel=kernel,
+    )
+    return spec
+
+
+def _near(value: float, candidates: list[float], tol: float = 1e-9) -> bool:
+    return any(abs(float(value) - float(v)) <= tol for v in candidates)
+
+
+def _validate_optimize_request(req) -> dict[str, Any]:
+    piston = _piston_from(req.piston)
+    fluid = _fluid_from(req.fluid)
+    base_layers = _layers_mm(req)
+    catalog = req.catalog
+    target = req.target
+
+    if catalog.min_layers > catalog.max_layers:
+        raise ValidationError("阀片库最小层数不能大于最大层数")
+    if len(base_layers) < catalog.min_layers:
+        raise ValidationError(
+            f"初始堆叠 {len(base_layers)} 片少于允许的最小层数 "
+            f"{catalog.min_layers}")
+    if len(base_layers) > catalog.max_layers:
+        raise ValidationError(
+            f"初始堆叠 {len(base_layers)} 片超过允许的最大层数 "
+            f"{catalog.max_layers}")
+
+    clamp_d = piston.clamp_diameter_mm()
+    if abs(float(catalog.d_in_mm) - clamp_d) > 1e-9:
+        raise ValidationError(
+            f"阀片库内径 {catalog.d_in_mm:g} mm 必须等于夹持直径 "
+            f"{clamp_d:g} mm")
+
+    raw_out = [float(v) for v in catalog.d_out_mm]
+    raw_thickness = [float(v) for v in catalog.t_mm]
+    if (any(not math.isfinite(v) or v <= 0 for v in raw_out + raw_thickness)):
+        raise ValidationError("阀片库尺寸必须是有限正数")
+    d_out = sorted(set(raw_out))
+    thickness = sorted(set(raw_thickness))
+    if not d_out or not thickness:
+        raise ValidationError("阀片库必须至少包含一种外径和一种厚度")
+    if any(v <= catalog.d_in_mm for v in d_out):
+        raise ValidationError("阀片库外径必须大于内径")
+    max_outer = piston.shim_outer_diameter_mm()
+    too_large = [v for v in d_out if v > max_outer + 1e-9]
+    if too_large:
+        raise ValidationError(
+            f"阀片库外径 {too_large[0]:g} mm 超过活塞最大阀片直径 "
+            f"{max_outer:g} mm")
+    if min(d_out) / 2.0 <= piston.seat_radius_mm + 1e-9:
+        raise ValidationError("阀片库最小外半径必须大于夹持半径")
+    if any(t <= 0 for t in thickness):
+        raise ValidationError("阀片厚度必须大于 0")
+
+    for i, (din, dout, t) in enumerate(base_layers, 1):
+        if abs(din - catalog.d_in_mm) > 1e-9:
+            raise ValidationError(
+                f"初始堆叠第 {i} 片内径未包含在阀片库中")
+        if not _near(dout, d_out):
+            raise ValidationError(
+                f"初始堆叠第 {i} 片外径 Ø{dout:g} 未包含在阀片库中")
+        if not _near(t, thickness):
+            raise ValidationError(
+                f"初始堆叠第 {i} 片厚度 {t:g} mm 未包含在阀片库中")
+    if sum(t for _din, _dout, t in base_layers) > catalog.max_total_t_mm + 1e-9:
+        raise ValidationError(
+            f"初始堆叠总厚超过限制 {catalog.max_total_t_mm:g} mm")
+
+    points = sorted(target.points, key=lambda p: p.v_mps)
+    if len(points) < 3:
+        raise ValidationError("目标曲线至少需要 3 个速度点")
+    for prev, cur in zip(points, points[1:]):
+        if abs(cur.v_mps - prev.v_mps) <= 1e-12:
+            raise ValidationError(f"目标曲线速度点重复: {cur.v_mps:g} m/s")
+    for point in points:
+        if not math.isfinite(point.v_mps) or not math.isfinite(point.F_N):
+            raise ValidationError("目标曲线包含非有限数值")
+
+    return dict(
+        piston=piston,
+        fluid=fluid,
+        base_layers=base_layers,
+        catalog=dict(
+            d_in_mm=float(catalog.d_in_mm),
+            d_out_mm=d_out,
+            t_mm=thickness,
+            min_layers=int(catalog.min_layers),
+            max_layers=int(catalog.max_layers),
+            max_total_t_mm=float(catalog.max_total_t_mm),
+        ),
+        target=dict(
+            direction=target.direction,
+            tolerance_pct=float(target.tolerance_pct),
+            points=[
+                dict(v_mps=float(p.v_mps), F_N=float(p.F_N),
+                     weight=float(p.weight),
+                     tolerance_pct=(None if p.tolerance_pct is None
+                                    else float(p.tolerance_pct)))
+                for p in points
+            ],
+        ),
+        screen=_optimize_spec_from(
+            req.screen, req.coefficients, req.valve_type,
+            kernel=("auto" if req.acceleration.fast_axisymmetric
+                    else "layered2d")),
+        verify=_optimize_spec_from(req.verify, req.coefficients,
+                                   req.valve_type, kernel="layered2d"),
+    )
+
+
+def validate_optimize(req) -> None:
+    """Perform all semantic checks before a background job is created."""
+    _validate_optimize_request(req)
+
+
+def optimize(req, cancel_event=None, progress=None) -> dict[str, Any]:
+    """Run the cancellable v–F inverse optimizer inside the backend."""
+    ctx = _validate_optimize_request(req)
+
+    def on_progress(event: dict[str, Any]) -> None:
+        if progress is None:
+            return
+        pct = event.get("progress")
+        patch = {
+            "stage": event.get("stage", "search"),
+            "progress": (float(pct) if pct is not None else 0.0),
+            "message": event.get("message", "正在优化"),
+        }
+        if event.get("best"):
+            patch["best_summary"] = event["best"]
+        progress(patch)
+
+    search = req.search
+    try:
+        return opt.optimize_vf(
+            base_layers=ctx["base_layers"],
+            target_points=ctx["target"]["points"],
+            catalog=ctx["catalog"],
+            piston=ctx["piston"],
+            fluid=ctx["fluid"],
+            screen_spec=ctx["screen"],
+            verify_spec=ctx["verify"],
+            direction=ctx["target"]["direction"],
+            effort=search.effort,
+            seed=search.seed,
+            max_evaluations=search.max_evaluations,
+            verify_top_k=search.verify_top_k,
+            tolerance_pct=ctx["target"]["tolerance_pct"],
+            acceleration=req.acceleration.model_dump(),
+            cancel_event=cancel_event,
+            progress=on_progress,
+        )
+    except opt.OptimizationCancelled:
+        return {
+            "schema": opt.RESULT_SCHEMA,
+            "solver": "optimize-vf",
+            "solver_label": "目标 v–F 反推 v1（已取消）",
+            "status": "cancelled",
+            "cancelled": True,
+            "headline": "逆优化已取消",
+            "elapsed_ms": 0.0,
+            "direction": ctx["target"]["direction"],
+            "charts": {},
+            "report": {
+                "kpis": [],
+                "warnings": ["用户取消了逆优化任务"],
+                "notes": [],
+                "lines": [],
+                "layers": [],
+            },
+            "target": ctx["target"]["points"],
+            "candidates": [],
+            "best": None,
+            "meta": {
+                "model_version": opt.MODEL_VERSION,
+                "model_capabilities": dict(opt.MODEL_CAPABILITIES),
+            },
+        }
+    except opt.OptimizationError as exc:
+        raise ValidationError(str(exc)) from exc
