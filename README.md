@@ -3,6 +3,7 @@
 阀片式减震器的两段式数值求解：**压力场 → 挠度场**（结构）与
 **挠度场 + 流道 → 压力场**（流体），最终由定点迭代器耦合。
 理论推导见 [`ShimTuner/ShimTunerPhysics.md`](ShimTuner/ShimTunerPhysics.md)。
+与 ReStackor 工程标准的逐章对齐、当前能力与缺口见 [`RESTACKOR_ALIGNMENT.md`](RESTACKOR_ALIGNMENT.md)（每次实现后更新）。
 
 ```
 Q ─▶ 流道几何 h=w+h_deck ─▶ 压力场 P(r) ─▶ 阀片挠度 w'(r) ─▶ 收敛? ─▶ F

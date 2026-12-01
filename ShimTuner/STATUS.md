@@ -1,5 +1,7 @@
 # ShimTuner 子项目状态
 
+> 与 ReStackor 建模标准的实时对齐状态见 [`../RESTACKOR_ALIGNMENT.md`](../RESTACKOR_ALIGNMENT.md)；每次实现后更新。
+
 最后更新：2026-12-01
 
 ## 当前主线

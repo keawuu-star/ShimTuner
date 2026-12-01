@@ -1,0 +1,87 @@
+# ReStackor 模型对齐跟踪
+
+> 跟踪对象：[`RESTACKOR_SHIM_DAMPING_MODEL.md`](RESTACKOR_SHIM_DAMPING_MODEL.md)（文档版本 1.0）
+>
+> 规则：**每次实现/模型变更后，必须更新本文档**。新增版本记录、更新受影响章节、记录测试证据和新的缺口；
+> 未经验证的条目不得标为通过。
+
+- 当前代码基线：`ef333f7`（2026-12-01）
+- 最近更新：2026-12-01
+- 总体结论：**Level 2 partial**。已实现最小法向候选流通面积和 Fstack/Fshaft 分离；
+  **不等价于 ReStackor 完整模型**。
+
+## 状态图例
+
+| 标记 | 含义 |
+|---|---|
+| 已实现 | 有代码、测试/验证证据，且语义与文档要求一致 |
+| 部分 | 有近似实现或仅覆盖部分分支，需按缺口继续验证 |
+| 未实现 | 当前正向模型没有对应物理机制或输出 |
+
+## 对齐矩阵
+
+| 文档章节 | 文档要求 | 状态 | 当前实现 / 证据 | 主要缺口 |
+|---|---|---|---|---|
+| §7.1 | 杆速决定流量：基础阀 Qb=Ar·U，中阀 Qm=(Ap−Ar)·U | 已实现 | `channel_flow.rod_flows`；mid/base 切换测试 | 无（单阀流量恒等式） |
+| §7.2 | 阀片结构平衡、接触、预载/弹簧 | 部分 | `shim_layered.py` / `shim_layered_axisym.py`；分层接触与 vK 测试 | clamp/nut 弹性、ring shim 预载、HSC/check spring 未建模 |
+| §7.3 | 接触非穿透与互补条件、crossover 开闭 | 部分 | 罚函数 + 活动集；接触平台/穿透测试 | 非严格互补求解；crossover、face shim/clamp 接触未建模 |
+| §7.4 | 阀口载荷按弯曲表面、压力中心/泄漏长度 | 部分 | 阀口环形压力面积与射流压力包 | 压力载荷仍主要按参考平面；侧向/向内 spill 几何简化 |
+| §7.5 | 有效流通面积取所有候选截面的最小值 | 部分 | 新增 `effective_flow_area()`：外缘 + 径向侧边取最小；内缘可选；`min_normal` 单测 | 尚无完整周向/侧向/向内 spill 候选取并；圆孔按槽窗近似 |
+| §7.6 | 主阀 + clicker/leak/float 并联液压网络及入口/喉口/出口损失 | 部分 | 主阀 + 常通孔并联；黏性/惯性/射流损失 | clicker、leak jet、float、throat、90° 转弯、出口压力恢复未建模 |
+| §7.7 | 腔室压力与 Fshaft；Fb+Fm 组合 | 部分 | `F_stack_N` / `F_shaft_N` / `C_sec_Ns_m` 已输出；mid/base 单阀力面积正确 | `combined_base_mid=false`；尚无腔室网络求 Fb+Fm |
+| §7.8 | 油液黏度/密度随温度压力修正 | 部分 | ASTM D341/D2270 黏度；40/100℃ 输入 | 密度压力/温度修正、可压缩性未完整建模 |
+| §7.9 | 空化状态：液相分数、压力平衡 | 未实现 | 仅有蒸气压告警 | 无液相分数 Nr、油气状态方程、空化后面积修正 |
+| §8 | 载荷连续化、Fstack 状态表、多初值 | 部分 | 按杆速直接定点迭代 + 热启动；优化按目标点 | 无 Fstack 从零加载的对数扫描表；接触转折初值策略有限 |
+| §9 | 结构/流量/压力残差阈值、Newton 保护、网格验收 | 部分 | 有容差、活动集、vK Newton；测试含部分收敛检查 | 未统一实现文档的 1e-8/1e-6 标准；无三次网格加密验收脚本 |
+| §10 | 标准输出字段、单位、版本、输入哈希、标定版本 | 部分 | JSON/meta 已含模型版本、能力、Fstack/Fshaft、A_flow | 尚未提供文档规定的完整 CSV schema、输入哈希、标定版本 |
+| §11 | 参考算例、流量/力一致性、网格/Dyno 验证 | 部分 | 面积恒等式、解析/分层/轴对称校准、单元测试 | 无 Dyno 数据验证；clicker 三位置、空化工况未覆盖 |
+| §12 | 几何/油液/材料/损失/台架修正分层标定 | 部分 | 轴对称快路径标定系数有明确记录 | 无正式参数标定流程、目标函数/交叉验证集 |
+| §13 | 常见错误防护 | 部分 | Fstack/Fshaft 已分离；最小面积已有初版 | Yport×perimeter 仍作为外缘候选；clamp/nut、crossover 等错误仍存在 |
+| §14 | 项目迁移清单 | 部分 | 输入/输出/模型版本部分具备 | 模型/标定/验证清单未全部闭环 |
+| §15 | Level 1/2/3 分级 | Level 2 partial | 有结构 FEA + 液压网络 + 逆推 | 未达到 Level 3；需继续补物理机制 |
+| §16 | model.json / result.csv / calibration.json / validation.json | 部分 | 项目 JSON、优化结果 JSON/CSV、示例目标 | 缺独立 calibration/validation 文件与完整 result schema |
+| §18 | model/solver/calibration/schema 版本 | 部分 | `MODEL_VERSION=flow-fsi-v1.2`；有校准系数记录 | schema 版本、输入哈希、标定版本未统一输出 |
+
+## 当前模型能力快照
+
+```text
+model_version      = flow-fsi-v1.2
+model_level        = level2-partial
+effective_flow_area= true（min_normal：outer + side；inner 可选）
+crossover          = false
+preload_float      = false
+combined_base_mid  = false
+axisymmetric_fast_kernel = true
+```
+
+当前默认有效面积：
+
+A_eff = min(A_outer, A_side)，其中 A_outer 为外缘弧长×间隙，A_side 为两个径向侧边沿径向积分；
+内缘候选仅在 `inner_edge_open=True` 时参与。
+
+## 最近验证证据
+
+- FlowSolver：75 项测试通过；
+- DeflectionSolver：22 项测试通过；
+- `channel_flow.py` 自检通过；
+- `npm run smoke:optimize` 通过：归一化 RMSE 1.82%，带外 0/6；
+- 当前演示工况生效截面为 `side`：A_flow≈7.32 mm²；
+- 轴对称快路径 vs 2D 16×12 最大力差 ≤0.65%，标定系数 vK 1.0730。
+
+## 下一步优先缺口
+
+1. 完整候选截面：周向侧边、向内 spill、圆孔/扇形窗口的最小法向面积；
+2. 腔室压力网络与真实 Fshaft=Fb+Fm 组合；
+3. clicker、leak jet、float、throat、入口/出口损失；
+4. 空化液相分数与空化后面积修正；
+5. 网格三次加密验收、Dyno 对比与 calibration/validation 数据文件。
+
+## 版本记录（每次实现后追加）
+
+| 日期 | 提交 | 变更 | 验证 | 对齐变化 |
+|---|---|---|---|---|
+| 2026-12-01 | `948d0d1` | 纳入 ReStackor 建模标准文档 | — | 建立跟踪基线 |
+| 2026-12-01 | `c4bc326` | codex：v–F 反推、轴对称快路径、后台任务、UI | 75+22 测试、smoke:optimize | §7.1/7.2/7.7 部分推进；逆推能力建立 |
+| 2026-12-01 | `ef333f7` | 最小法向有效面积 outer/side；Fstack/Fshaft 字段；level2-partial 能力 | 75+22 测试、smoke:optimize | §7.5 从“未实现”提升为“部分”；§7.7 部分 |
+
+> 下一次实现完成后，请在此表追加一行，并更新上方受影响章节、能力快照和验证证据。

@@ -426,6 +426,9 @@ POST /api/optimize/{job_id}/cancel    -> 请求在当前候选/目标点边界�
 * 轴对称 vK 与 2D 16×12 的最大力差实测 `≤0.65%`，均低于 1% 力验收门槛。
 * 相同输入复用进程内缓存：首次约 `8.35 s` 的低预算流程，第二次约 `0.004 s`。
 
+与 `RESTACKOR_SHIM_DAMPING_MODEL.md` 的逐章对齐、测试证据和缺口见
+[`../RESTACKOR_ALIGNMENT.md`](../RESTACKOR_ALIGNMENT.md)（每次实现后更新）。
+
 当前 `MODEL_CAPABILITIES` 标记 `model_level=level2-partial`、`effective_flow_area=true`（最小法向候选截面，
 `flow_area_model=min_normal`）、`crossover=false`、`preload_float=false`、
 `combined_base_mid=false`。逆推结果只代表当前 Level 2 partial 正向模型内的工程候选，
