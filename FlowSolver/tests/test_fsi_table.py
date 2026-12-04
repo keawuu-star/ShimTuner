@@ -48,6 +48,16 @@ class TestFlowTable(unittest.TestCase):
             ft.FlowTable([0.0, 1e-4], [0.0])
 
 
+    def test_bidirectional_uses_matching_table(self):
+        comp = ft.FlowTable([0.0, 1e-4], [0.0, 0.2e6])
+        reb = ft.FlowTable([0.0, 2e-4], [0.0, 0.1e6])
+        q = ft.bidirectional_valve_flow(comp, reb)
+        self.assertGreater(q(0.0, 1.0e6, 1.1e6), 0.0)
+        # 负压差用回弹表：同样 0.1 MPa 下回弹表流量更大
+        self.assertLess(q(0.0, 1.1e6, 1.0e6), 0.0)
+        self.assertGreater(abs(q(0.0, 1.1e6, 1.0e6)),
+                           abs(q(0.0, 1.0e6, 1.1e6)))
+
     def test_table_callback_drives_transient_loop(self):
         tab = ft.FlowTable([0.0, 1.0e-4, 2.0e-4],
                            [0.0, 0.2e6, 0.4e6])

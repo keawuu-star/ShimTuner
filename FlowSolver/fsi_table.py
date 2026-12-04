@@ -63,6 +63,26 @@ class FlowTable:
         return q_valve
 
 
+
+def bidirectional_valve_flow(compression: "FlowTable",
+                             rebound: "FlowTable"):
+    """压缩/回弹双表切换：dp>=0 用压缩表，dp<0 用回弹表.
+
+    两个表各自描述对应方向的工作点；换向时按 |dp| 查表并保持符号。
+    这是完整 F–v 滞回环所需的最小接口。
+    """
+    qc = compression.valve_flow()
+    qr = rebound.valve_flow()
+
+    def q_valve(t, p1, p2):
+        delta = float(p2) - float(p1)
+        if delta >= 0.0:
+            return qc(t, p1, p2)
+        return qr(t, p1, p2)
+
+    return q_valve
+
+
 def build_fsi_table(piston, fluid, layers_mm, velocities,
                     spec=None, direction: str = "compression") -> FlowTable:
     """用耦合模型生成 Q–Δp 表（调用 `coupling.fv_curve`）."""
