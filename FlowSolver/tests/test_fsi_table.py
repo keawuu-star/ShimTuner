@@ -31,6 +31,14 @@ class TestFlowTable(unittest.TestCase):
         self.assertEqual(tab.metadata["n_points"], 2)
         self.assertAlmostEqual(tab.dp_pa[1], 0.1e6)
 
+    def test_auto_origin_prevents_step(self):
+        tab = ft.FlowTable([6.4e-5, 1.28e-4], [0.16e6, 0.32e6])
+        q = tab.valve_flow()
+        self.assertEqual(q(0.0, 1.5e6, 1.5e6), 0.0)
+        small = q(0.0, 1.5e6, 1.5001e6)
+        self.assertGreater(small, 0.0)
+        self.assertLess(small, 1.0e-5)
+
     def test_rejects_short_table(self):
         with self.assertRaises(ValueError):
             ft.FlowTable([0.0], [0.0])

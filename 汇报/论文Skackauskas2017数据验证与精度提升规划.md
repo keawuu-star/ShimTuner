@@ -391,3 +391,20 @@ P2 同时补了可选 Teflon 层流泄漏（论文 Eq.5，默认关闭）：`lea
 `Q4=|((p2-p1)b^3/(12ηl)+ẋb/2)πD|` 并入 `Q_main+Q_bypass+Q4=Q_total`；输出 `Q_leak_laminar_m3s`。
 它用于对齐 ReSTACKOR §7.6/§7.7 的泄漏支路，不参与当前标定，默认 0 时结果不变。
 `paper_chamber_calibrated_metrics.json`。
+
+
+## 10.8 P3 瞬态峰值快速验证（准静态 FSI 表）
+
+用标定后的稳态 `paper_calibrated.csv` 构造 Q–Δp 表，输入 2 Hz 正弦速度，
+经 `transient_chamber.simulate` 积分 0.25 s，比较动态力峰值：
+
+| 工况 | 实验峰值 N | 瞬态峰值 N | 偏差 |
+|---|---:|---:|---:|
+| Abs1 压缩闭 | 860 | 982 | +14.2% |
+| Abs1 压缩开 | 710 | 835 | +17.5% |
+| Abs1 回弹闭 | 2890 | 2906 | +0.6% |
+| Abs1 回弹开 | 2050 | 2425 | +18.3% |
+
+这只验证“腔室 + 准静态阀表”的峰值量级，不是完整 F–v 滞回环；Abs2 的
+表在同一积分器下出现数值刚性，暂未纳入。复现：
+`python FlowSolver/transient_validation.py --cases abs1_comp_closed,...`。

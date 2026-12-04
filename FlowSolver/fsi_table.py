@@ -24,8 +24,15 @@ class FlowTable:
         q = np.asarray(self.q_m3s, dtype=float)
         dp = np.asarray(self.dp_pa, dtype=float)
         order = np.argsort(np.abs(dp))
-        self.q_m3s = q[order].tolist()
-        self.dp_pa = dp[order].tolist()
+        q = q[order]
+        dp = dp[order]
+        # 表必须包含 (0,0)：否则 p1≈p2 时 np.interp 会直接跳到首个
+        # 工作点流量，造成瞬态 RHS 的阶跃/刚性。若首点不是零则补原点。
+        if abs(float(dp[0])) > 1e-9 and abs(float(q[0])) > 1e-15:
+            q = np.concatenate(([0.0], q))
+            dp = np.concatenate(([0.0], dp))
+        self.q_m3s = q.tolist()
+        self.dp_pa = dp.tolist()
 
     @classmethod
     def from_points(cls, points: list[dict], direction: str = "compression") -> "FlowTable":
