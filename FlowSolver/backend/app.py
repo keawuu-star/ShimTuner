@@ -54,6 +54,12 @@ def config():
     return service.config()
 
 
+@app.get("/api/models")
+def models():
+    """可切换计算模型的统一目录（载荷/流通/力/内核 + 预置组合）."""
+    return service.models()
+
+
 @app.post("/api/analyze")
 def analyze(req: AnalyzeRequest):
     _guard_solve_during_optimization()

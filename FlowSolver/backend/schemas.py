@@ -136,6 +136,8 @@ class IterateParams(BaseModel):
     load_model: Literal["legacy_full_land", "paper_annulus",
                         "ports", "port_ring"] = "legacy_full_land"
     force_model: Literal["dp_effective", "paper_chambers"] = "dp_effective"
+    # 求解内核：layered2d（默认）/ axisymmetric（快路径）/ auto
+    kernel: Literal["layered2d", "axisymmetric", "auto"] = "layered2d"
     load_start_radius_mm: float | None = Field(default=None, gt=0, le=1000)
     compression_area_mm2: float | None = Field(default=None, gt=0, le=1e6)
     rebound_area_mm2: float | None = Field(default=None, gt=0, le=1e6)

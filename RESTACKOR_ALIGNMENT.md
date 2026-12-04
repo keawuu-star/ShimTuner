@@ -5,10 +5,10 @@
 > 规则：**每次实现/模型变更后，必须更新本文档**。新增版本记录、更新受影响章节、记录测试证据和新的缺口；
 > 未经验证的条目不得标为通过。
 
-- 当前代码基线：`ef333f7`（2026-12-01）
-- 最近更新：2026-12-01
-- 总体结论：**Level 2 partial**。已实现最小法向候选流通面积和 Fstack/Fshaft 分离；
-  **不等价于 ReStackor 完整模型**。
+- 当前代码基线：`d2563dc`（2026-12-04）
+- 最近更新：2026-12-04
+- 总体结论：**Level 2 partial**。已实现最小法向候选流通面积、Fstack/Fshaft 分离、
+  可选物理口径与统一模型目录/实验台；**不等价于 ReStackor 完整模型**。
 
 ## 状态图例
 
@@ -33,7 +33,7 @@
 | §7.9 | 空化状态：液相分数、压力平衡 | 未实现 | 仅有蒸气压告警 | 无液相分数 Nr、油气状态方程、空化后面积修正 |
 | §8 | 载荷连续化、Fstack 状态表、多初值 | 部分 | 按杆速直接定点迭代 + 热启动；优化按目标点 | 无 Fstack 从零加载的对数扫描表；接触转折初值策略有限 |
 | §9 | 结构/流量/压力残差阈值、Newton 保护、网格验收 | 部分 | 有容差、活动集、vK Newton；测试含部分收敛检查 | 未统一实现文档的 1e-8/1e-6 标准；无三次网格加密验收脚本 |
-| §10 | 标准输出字段、单位、版本、输入哈希、标定版本 | 部分 | JSON/meta 已含模型版本、能力、Fstack/Fshaft、A_flow | 尚未提供文档规定的完整 CSV schema、输入哈希、标定版本 |
+| §10 | 标准输出字段、单位、版本、输入哈希、标定版本 | 部分 | JSON/meta 已含模型版本、能力、Fstack/Fshaft、A_flow；`/api/models` 统一模型目录与请求字段 | 尚未提供文档规定的完整 CSV schema、输入哈希、标定版本 |
 | §11 | 参考算例、流量/力一致性、网格/Dyno 验证 | 部分 | 面积恒等式、解析/分层/轴对称校准、单元测试 | 无 Dyno 数据验证；clicker 三位置、空化工况未覆盖 |
 | §12 | 几何/油液/材料/损失/台架修正分层标定 | 部分 | 轴对称快路径标定系数有明确记录 | 无正式参数标定流程、目标函数/交叉验证集 |
 | §13 | 常见错误防护 | 部分 | Fstack/Fshaft 已分离；最小面积已有初版 | Yport×perimeter 仍作为外缘候选；clamp/nut、crossover 等错误仍存在 |
@@ -51,6 +51,9 @@ effective_flow_area= true（min_normal：outer + side；paper_perimeter：整圈
 physics_model_switch = true（legacy_full_land / paper_annulus / ports / port_ring；
                         min_normal / curtain / paper_perimeter；
                         dp_effective / paper_chambers；默认 legacy）
+model_registry     = true（`model_registry.py` 单一清单；`GET /api/models`；CLI --check）
+model_lab          = true（桌面“模型实验台”：多口径同工况对比/应用）
+solver_kernel_switch = true（layered2d / axisymmetric / auto；默认 layered2d）
 paper_validation_runner = true（Abs1/Abs2 共 6 工况 30 点）
 crossover          = false
 preload_float      = false
@@ -95,5 +98,6 @@ A_eff = min(A_outer, A_side)，其中 A_outer 为外缘弧长×间隙，A_side �
 | 2026-12-01 | `ef333f7` | 最小法向有效面积 outer/side；Fstack/Fshaft 字段；level2-partial 能力 | 75+22 测试、smoke:optimize | §7.5 从“未实现”提升为“部分”；§7.7 部分 |
 | 2026-12-04 | `e55debe` | 可切换物理口径（载荷/流通/力）、API/UI、论文 runner、内径不再误报 | 82+22 测试；smoke single/iterate；论文 30 点 ×2 口径；整圈外缘周向积分 | §7.4/7.5/7.7 对照能力增强；默认行为不变 |
 | 2026-12-04 | `fdbe3cf` | 新增 `port_ring` 载荷口径（r_port 等面积环）与 UI/runner 开关 | 83+22 测试；用户 3 窗口 F–v 与论文 6 工况 30 点 ×3 口径 | 载荷形状对照能力；默认仍 legacy，ports 保持推荐 |
+| 2026-12-04 | 待提交 | 新增 `model_registry.py`、`GET /api/models`、`kernel` 请求字段、桌面“模型实验台” | 90+22 测试（1 skip）；smoke / smoke:models | §10 模型目录与接口能力增强；默认行为不变 |
 
 > 下一次实现完成后，请在此表追加一行，并更新上方受影响章节、能力快照和验证证据。

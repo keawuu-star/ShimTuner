@@ -29,6 +29,7 @@ if _DEFL not in sys.path:
     sys.path.append(_DEFL)
 
 import channel_flow as cf  # noqa: E402
+import model_registry as mr  # noqa: E402
 import optimization as opt  # noqa: E402
 from .schemas import AnalyzeRequest  # noqa: E402
 
@@ -332,7 +333,7 @@ def config() -> dict[str, Any]:
                                  window_load=False, window_contrast=None,
                                  sector_reduction=True,
                                  sector_load=False, sector_scale=True,
-                                 nl_tol=1e-6),
+                                 nl_tol=1e-6, kernel="layered2d"),
                     curve=dict(v_min_mps=0.02, v_max_mps=0.50,
                                n_points=6),
                     optimize=dict(
@@ -363,6 +364,25 @@ def config() -> dict[str, Any]:
                                   verify_top_k=dict(min=1, max=30,
                                                     default=5))))
 
+
+
+def models() -> dict[str, Any]:
+    """计算模型目录：核心/API/桌面端/命令行共用一份契约."""
+    data = mr.catalog()
+    data.update(
+        backend_version=BACKEND_VERSION,
+        request_fields={
+            "load": "iterate.load_model",
+            "flow": "iterate.flow_area_model",
+            "force": "iterate.force_model",
+            "kernel": "iterate.kernel",
+            "compression_area_mm2": "iterate.compression_area_mm2",
+            "rebound_area_mm2": "iterate.rebound_area_mm2",
+            "load_start_radius_mm": "iterate.load_start_radius_mm",
+        },
+        presets=config()["preset"]["iterate"],
+    )
+    return data
 
 
 # ------------------------------------------------------------
@@ -421,6 +441,7 @@ def _spec_from(par, coef) -> cp.IterationSpec:
         sector_scale=getattr(par, "sector_scale", True),
         nl_tol=getattr(par, "nl_tol", 1e-6),
         flow_area_model=getattr(par, "flow_area_model", "min_normal"),
+        kernel=getattr(par, "kernel", "layered2d"),
         inner_edge_open=getattr(par, "inner_edge_open", False),
         physics=_physics_from(par))
 
@@ -581,6 +602,7 @@ def iterate(req) -> dict[str, Any]:
                   F_load_N=fin.F_load_N,
                   F_pressure_chambers_N=fin.F_pressure_chambers_N,
                   F_damper_model=fin.F_damper_model,
+                  kernel=spec.kernel,
                   model_version=opt.MODEL_VERSION,
                   model_capabilities=dict(opt.MODEL_CAPABILITIES),
                   v_port_mps=fin.v_port, Re=fin.Re,

@@ -156,6 +156,7 @@ function applyPhysicsFields(obj) {
   if (obj.load_model) $('itLoadModel').value = obj.load_model;
   if (obj.flow_area_model) $('itFlowModel').value = obj.flow_area_model;
   if (obj.force_model) $('itForceModel').value = obj.force_model;
+  if (obj.kernel && $('itKernel')) $('itKernel').value = obj.kernel;
   for (const [id, key] of [['itCompArea', 'compression_area_mm2'],
     ['itLoadR0', 'load_start_radius_mm'], ['itRebArea', 'rebound_area_mm2']]) {
     const val = obj[key];
@@ -214,6 +215,7 @@ function applyDefaults() {
   $('itLoadModel').value = it.load_model || 'legacy_full_land';
   $('itFlowModel').value = it.flow_area_model || 'min_normal';
   $('itForceModel').value = it.force_model || 'dp_effective';
+  if ($('itKernel')) $('itKernel').value = it.kernel || 'layered2d';
   $('itCompArea').value = it.compression_area_mm2 ?? '';
   $('itLoadR0').value = it.load_start_radius_mm ?? '';
   $('itRebArea').value = it.rebound_area_mm2 ?? '';
@@ -307,6 +309,14 @@ function wireUi() {
         if (state.autoRun) scheduleRun();
       },
     });
+  });
+  $('modelLabBtn')?.addEventListener('click', () => {
+    if (!window.ModelLab) {
+      hideError();
+      showError(new Error('model-lab.js 未加载（检查文件是否存在）'));
+      return;
+    }
+    window.ModelLab.open();
   });
   $('optAddPoint')?.addEventListener('click', addTargetPoint);
   $('optResetTarget')?.addEventListener('click', resetTargetFromCurrent);
@@ -445,6 +455,7 @@ function iterationInput() {
     load_model: $('itLoadModel').value,
     flow_area_model: $('itFlowModel').value,
     force_model: $('itForceModel').value,
+    kernel: $('itKernel') ? $('itKernel').value : 'layered2d',
     compression_area_mm2: optNum('itCompArea'),
     load_start_radius_mm: optNum('itLoadR0'),
     rebound_area_mm2: optNum('itRebArea'),

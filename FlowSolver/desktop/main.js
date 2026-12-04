@@ -28,6 +28,7 @@ const SMOKE_ROD = process.argv.includes('--smoke-rod');
 const SMOKE_OPTIMIZE = process.argv.includes('--smoke-optimize');
 const SMOKE_DESIGN = process.argv.includes('--smoke-design');
 const SMOKE_PROJECT = process.argv.includes('--smoke-project');
+const SMOKE_MODELS = process.argv.includes('--smoke-models');
 
 let win = null;
 let backend = null;                                  // { child, url, port, python }
@@ -737,11 +738,47 @@ app.whenReady().then(async () => {
           project = { ok: false, error: String(err) };
         }
       }
+      let modelLab = null;
+      if (SMOKE_MODELS && result && result.ready && !result.error) {
+        try {
+          modelLab = await win.webContents.executeJavaScript(`(async () => {
+            document.getElementById('modelLabBtn').click();
+            await new Promise((r) => setTimeout(r, 1200));
+            const loadOptions = document.querySelectorAll('#labLoad option').length;
+            const presets = document.querySelectorAll('.lab-preset').length;
+            const variants = document.querySelectorAll('.lab-variant').length;
+            const visible = !document.getElementById('modelLabOverlay')
+              .classList.contains('hidden');
+            document.getElementById('labRun').click();
+            let status = '';
+            for (let i = 0; i < 60; i += 1) {
+              await new Promise((r) => setTimeout(r, 200));
+              status = document.getElementById('labStatus').textContent || '';
+              if (status.startsWith('完成')) break;
+            }
+            const rows = document.querySelectorAll('#labTableBody tr').length;
+            const firstF = document.querySelector('#labTableBody tr td:nth-child(3)');
+            return { ok: visible && loadOptions >= 4 && presets >= 3 && variants >= 1
+              && rows >= variants && status.startsWith('完成') && firstF
+              && Number.isFinite(Number(firstF.textContent)),
+            visible, loadOptions, presets, variants, rows, status };
+          })()`);
+          if (process.env.MODEL_LAB_SHOT) {
+            win.show();
+            await new Promise((r) => setTimeout(r, 500));
+            const image = await win.webContents.capturePage();
+            require('fs').writeFileSync(process.env.MODEL_LAB_SHOT, image.toPNG());
+          }
+        } catch (err) {
+          modelLab = { ok: false, error: String(err) };
+        }
+      }
       const ok = Boolean(result && result.ready && !result.error
         && (!smokeMode || result.solver === smokeMode)
         && (!SMOKE_OPTIMIZE || (optimize && optimize.ok))
         && (!SMOKE_DESIGN || (design && design.ok))
-        && (!SMOKE_PROJECT || (project && project.ok)));
+        && (!SMOKE_PROJECT || (project && project.ok))
+        && (!SMOKE_MODELS || (modelLab && modelLab.ok)));
       console.log(JSON.stringify({
         ok,
         mode: smokeMode || 'single',
@@ -751,6 +788,7 @@ app.whenReady().then(async () => {
         design,
         project,
         optimize,
+        modelLab,
       }, null, 2));
       stopBackend();
       app.exit(ok ? 0 : 1);

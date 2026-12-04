@@ -12,9 +12,12 @@ from dataclasses import dataclass
 
 import numpy as np
 
-LOAD_MODELS = ("legacy_full_land", "paper_annulus", "ports", "port_ring")
-FLOW_MODELS = ("min_normal", "curtain", "paper_perimeter")
-FORCE_MODELS = ("dp_effective", "paper_chambers")
+from model_registry import valid_ids
+
+# 合法 ID 以 model_registry 为单一来源，避免核心/API/UI 各维护一份名单。
+LOAD_MODELS = valid_ids("load")
+FLOW_MODELS = valid_ids("flow")
+FORCE_MODELS = valid_ids("force")
 
 
 def _as_float(value, default=None):

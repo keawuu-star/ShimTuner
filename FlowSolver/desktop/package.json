@@ -14,6 +14,7 @@
     "test:design": "node test-design.js",
     "smoke:design": "electron . --smoke-test --smoke-design",
     "smoke:project": "electron . --smoke-test --smoke-project",
+    "smoke:models": "electron . --smoke-test --smoke-models",
     "bench:efficiency": "..\\..\\.venv\\Scripts\\python.exe -X utf8 ..\\bench_efficiency.py"
   },
   "devDependencies": {

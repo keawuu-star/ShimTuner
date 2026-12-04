@@ -184,6 +184,12 @@
               <option value="dp_effective">Δp·A_force（旧）</option>
               <option value="paper_chambers">论文有效面积（Ap/Aeff）</option>
             </select></label>
+          <label class="field"><span>求解内核</span>
+            <select id="itKernel" title="layered2d=分层 2D；axisymmetric=轴对称快路径；auto=自动">
+              <option value="layered2d">分层 2D（默认）</option>
+              <option value="axisymmetric">轴对称快路径</option>
+              <option value="auto">自动</option>
+            </select></label>
         </div>
         <div class="field-grid three physics-grid">
           <label class="field"><span>等效承压面积 As</span><div class="unit-input"><input id="itCompArea" type="number" step="1" min="0" placeholder="paper 模式必填"><em>mm²</em></div></label>
@@ -349,6 +355,7 @@
       <div class="topbar-actions">
         <span class="elapsed" id="elapsedBadge">—</span>
         <button class="btn ghost small" id="designBtn" type="button">阀体设计</button>
+        <button class="btn ghost small" id="modelLabBtn" type="button">模型实验台</button>
         <button class="btn ghost small" id="importBtn" type="button">导入</button>
         <button class="btn ghost small" id="exportBtn" type="button">导出</button>
         <input id="importFile" type="file" accept="application/json,.json" hidden>
@@ -421,6 +428,54 @@
       </div>
     </div>
   </main>
+</div>
+
+<!-- ============ 模型实验台（模型目录 / 多方案同工况对比） ============ -->
+<div class="lab-overlay hidden" id="modelLabOverlay" aria-hidden="true">
+  <div class="lab-card">
+    <header class="lab-head">
+      <div>
+        <p class="eyebrow">MODEL LAB · CATALOG &amp; COMPARISON</p>
+        <h1>模型实验台</h1>
+        <p class="lab-sub" id="labSub">统一模型接口：载荷 / 流通 / 力 / 内核，同工况并排对比</p>
+      </div>
+      <button class="btn ghost small" id="labClose" type="button">关闭</button>
+    </header>
+    <div class="lab-body">
+      <aside class="lab-side">
+        <section class="lab-section">
+          <div class="panel-head"><h2>组合模型</h2><span class="panel-hint">单项选择</span></div>
+          <label class="field"><span>载荷口径</span><select id="labLoad"></select></label>
+          <label class="field"><span>流通面积</span><select id="labFlow"></select></label>
+          <label class="field"><span>力口径</span><select id="labForce"></select></label>
+          <label class="field"><span>求解内核</span><select id="labKernel"></select></label>
+          <p class="lab-desc" id="labDesc">加载模型目录…</p>
+          <button class="btn small" id="labAdd" type="button">加入对比</button>
+        </section>
+        <section class="lab-section">
+          <div class="panel-head"><h2>对比方案</h2><span class="panel-hint">最多 6 个</span></div>
+          <div class="lab-presets" id="labPresets"></div>
+          <div class="lab-variants" id="labVariants"></div>
+          <p class="fem-hint">“预置”来自后端 <code>/api/models</code>；点 × 移除。</p>
+        </section>
+      </aside>
+      <section class="lab-main">
+        <div class="lab-toolbar">
+          <label class="field"><span>对比速度 v</span><div class="unit-input"><input id="labV" type="number" step="0.01" min="0.001" value="0.4"><em>m/s</em></div></label>
+          <button class="btn small" id="labRun" type="button">运行对比</button>
+          <button class="btn ghost small" id="labApply" type="button">应用所选组合</button>
+          <span class="lab-status" id="labStatus">就绪</span>
+        </div>
+        <div class="lab-table-wrap">
+          <table class="lab-table">
+            <thead><tr><th>方案</th><th>载荷 / 流通 / 力</th><th>F (N)</th><th>Δp (MPa)</th><th>A_flow (mm²)</th><th>h (µm)</th><th>迭代</th><th>耗时</th></tr></thead>
+            <tbody id="labTableBody"><tr><td colspan="8" class="lab-empty">尚未运行</td></tr></tbody>
+          </table>
+        </div>
+        <p class="fem-hint" id="labHint">使用当前活塞/油液/阀片堆叠和迭代设置；运行不会修改主界面。需要 As 的口径请先在主面板填写“等效承压面积”。</p>
+      </section>
+    </div>
+  </div>
 </div>
 
 <!-- ============ 阀体设计模式（草图 → 标注 → 参数识别） ============ -->
@@ -512,6 +567,7 @@
 <script src="chart.js"></script>
 <script src="valve-drawing.js"></script>
 <script src="design.js"></script>
+<script src="model-lab.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

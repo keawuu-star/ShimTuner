@@ -105,6 +105,10 @@ python -m unittest discover -s tests -v # 后端回归 15 项
   `paper_validation.py` 提供论文 6 工况 30 点外部验证。详见
   [`FlowSolver/README.md`](FlowSolver/README.md) 与
   [`汇报/活塞3窗口物理核验.md`](汇报/活塞3窗口物理核验.md)。
+* **模型接口与实验台（v1.3）**：`FlowSolver/model_registry.py` 统一登记
+  load/flow/force/kernel 四类模型，`GET /api/models` 输出目录、参数与推荐组合；
+  Electron 顶栏「模型实验台」可对同一工况并行对比最多 6 个口径，并一键应用所选组合。
+  新增模型只需改目录 + 核心 + 测试，UI 自动出现选项。
 * 窗口分布载荷（可选，v2）：`iterate.window_load`（后端/桌面端复选框/CLI
   `--window-load`）用平滑周向调制 W(θ)=1+c·cos(Nθ) + N 个高斯射流冲击斑叠加，
   窗间压力与射流均保留（无阶跃、不删除）；nθ 自动 ≥48，并自动做**扇区降维**

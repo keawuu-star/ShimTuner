@@ -72,7 +72,7 @@ Q ──▶ 活塞窗口(射流) ──▶ 截流面积 A_th ──▶ 径向间
 | `optimization.py` | 目标 v–F 反推内核：离散片库、归一化误差带、确定性搜索、完整目标重排与高保真复核 |
 | `flow_checker.py` | Tk GUI（深色主题、双图、KPI/告警面板；含常通孔 Ø/个数/C_d） |
 | `couple_demo.py` | Q→w→P→w′ 定点迭代命令行演示 |
-| `backend/` | FastAPI 服务：`/api/health`、`/api/config`、`/api/analyze`、`/api/iterate`、`/api/rod-curve`、可取消的 `/api/optimize` |
+| `backend/` | FastAPI 服务：`/api/health`、`/api/config`、`/api/models`、`/api/analyze`、`/api/iterate`、`/api/rod-curve`、可取消的 `/api/optimize` |
 | `desktop/` | Electron 桌面版（Flow Studio：单点 / 耦合 / Q–F / v–F / 目标反推） |
 | `run-desktop.bat` | 一键启动桌面版（自动建 venv / 装依赖 / 拉起后端） |
 | `tests/` | 后端数值回归 |
@@ -302,6 +302,48 @@ tol_um, max_iter, relax_step_um, nl, n_radial, n_theta, window_load, window_cont
 `force_model=paper_chambers`（用户 3 窗口案例 v=0.4 m/s 时 F≈736.9 N/24×12，论文实验 860 N；12×12 约 712.7 N）。
 其中载荷只压 3 个窗口（300.6 mm²），但油从阀片整圈外缘流出，流通面积按整圈外缘周向挠度积分；
 `paper_annulus` 只是论文一维力法的等效环近似，不是真实 3 窗口的载荷形状。
+
+### 模型目录、接口与“模型实验台”（v1.3）
+
+各计算口径不再散落在 UI 与 service 里，而是由
+[`model_registry.py`](model_registry.py) 给出单一清单：
+
+```text
+load   : legacy_full_land | paper_annulus | ports | port_ring
+flow   : min_normal | curtain | paper_perimeter
+force  : dp_effective | paper_chambers
+kernel : layered2d | axisymmetric | auto
+```
+
+`GET /api/models` 返回目录、参数说明、默认值、推荐组合、请求字段和
+`preset.iterate`；`GET /api/config` 的 `preset.iterate` 也带 `kernel`。
+`/api/analyze`、`/api/iterate` 等仍用原字段，只是 `kernel` 现在可以显式传入；
+非 `layered2d` 内核供快速实验使用，正式结果仍建议 `layered2d`。
+
+桌面端顶栏新增**模型实验台**（`模型实验台`按钮）：
+
+* 四类下拉选择 load / flow / force / kernel，说明由目录自动生成；
+* 可从当前设置加入最多 6 个方案，一键在同一工况（v、当前活塞/油液/阀片/迭代设置）
+  上运行并对比 F、Δp、A_flow、h、迭代次数、耗时；
+* “应用所选组合”把方案写回迭代面板，运行对比本身不修改主界面；
+* 预置组合来自 `RECOMMENDED`，添加新的计算模型只需改目录/核心，UI 自动出现选项。
+
+![模型实验台](desktop/doc/model-lab.png)
+
+命令行检查目录一致性：
+
+```powershell
+.venv\Scripts\python.exe -X utf8 FlowSolver\model_registry.py --check
+.venv\Scripts\python.exe -X utf8 FlowSolver\model_registry.py --json
+```
+
+扩展一个新模型的步骤：
+
+1. 在 `model_registry.py` 增加 `ModelDescriptor`（ID、标签、参数、状态、默认）；
+2. 在核心（`physics_models.py` / `channel_flow.py`）实现该 ID 并加测试；
+3. 若涉及新请求字段，在 `backend/schemas.py` 增加可选字段并在 `service.py` 透传；
+4. 跑 `/api/models`、模型实验台、`paper_validation.py` 回归，保持默认 legacy 数值不变。
+
 
 **`port_ring` 等效载荷试验**：把 3 个窗口的 300.6 mm² 压到 `r_port=15 mm`
 处的一条等面积环带（径向 13.41–16.60 mm，面积不变），观察载荷形状对 F–v 的影响。
