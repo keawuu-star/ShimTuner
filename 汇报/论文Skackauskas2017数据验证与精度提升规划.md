@@ -429,3 +429,6 @@ BDF 积分。六工况动态峰值：
 ![瞬态 F–v 环](../paper_analysis/validation/transient_loop.png)
 
 逐点数据：`paper_analysis/validation/transient_loop_timeseries.csv`。
+
+瞬态表同时输出 `lift_um`（峰值开度 216/186/251 µm，对应 Abs1 闭/Abs1 开/Abs2 开）；
+该值由稳态 FSI 表按 `Δp` 插值，用于对照阀口开度/面积，不是独立升程 ODE。

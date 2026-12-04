@@ -81,6 +81,29 @@ class TestFlowTable(unittest.TestCase):
         self.assertLess(min(r.F_dynamic_N), 0.0)
         self.assertGreater(r.p2_Pa.max(), r.p2_Pa.min())
 
+    def test_lift_and_area_are_carried(self):
+        tab = ft.FlowTable([0.0, 1e-4, 2e-4], [0.0, 0.2e6, 0.4e6],
+                           lift_um=[0.0, 180.0, 360.0],
+                           area_mm2=[0.0, 14.0, 28.0])
+        self.assertAlmostEqual(tab.lift_at(0.1e6), 90.0)
+        self.assertAlmostEqual(tab.lift_at(0.4e6), 360.0)
+        self.assertAlmostEqual(tab.area_mm2[-1], 28.0)
+
+    def test_from_points_reads_lift_area(self):
+        pts = [
+            {"Q_valve_m3s": 0.0, "dp_MPa": 0.0, "converged": True,
+             "h_port_um": 0.0, "A_flow_mm2": 0.0},
+            {"Q_valve_m3s": 1e-4, "dp_MPa": 0.1, "converged": True,
+             "h_port_um": 200.0, "A_flow_mm2": 16.0},
+        ]
+        tab = ft.FlowTable.from_points(pts)
+        self.assertAlmostEqual(tab.lift_at(0.05e6), 100.0)
+        self.assertAlmostEqual(tab.area_mm2[1], 16.0)
+
+    def test_rejects_lift_length_mismatch(self):
+        with self.assertRaises(ValueError):
+            ft.FlowTable([0.0, 1e-4], [0.0, 1e5], lift_um=[0.0])
+
 
 if __name__ == "__main__":
     unittest.main()

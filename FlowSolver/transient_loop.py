@@ -40,7 +40,9 @@ def _rows(path):
 
 def _table(rows, a_eff):
     return ft.FlowTable([float(r["v_mps"]) * a_eff for r in rows],
-                        [float(r["dp_MPa"]) * 1e6 for r in rows])
+                        [float(r["dp_MPa"]) * 1e6 for r in rows],
+                        lift_um=[float(r["h_port_um"]) for r in rows],
+                        area_mm2=[float(r["A_flow_mm2"]) for r in rows])
 
 
 def run_pair(name, cfg, rows, freq_hz=2.0, t_end=0.6, dt=1e-3):
@@ -56,15 +58,20 @@ def run_pair(name, cfg, rows, freq_hz=2.0, t_end=0.6, dt=1e-3):
                       q, t_end, dt_s=dt, method="BDF",
                       rtol=1e-6, atol=1e-2)
     f = np.asarray(sim.F_dynamic_N)
+    dp = np.asarray(sim.p2_Pa) - np.asarray(sim.p1_Pa)
+    lift = np.asarray([comp.lift_at(d) if d >= 0.0 else reb.lift_at(-d)
+                       for d in dp])
     exp_p = max(float(r["F_exp_N"]) for r in rows[cfg["comp"]])
     exp_n = -max(float(r["F_exp_N"]) for r in rows[cfg["reb"]])
-    return sim, dict(pair=name, comp=cfg["comp"], reb=cfg["reb"],
+    rec = dict(pair=name, comp=cfg["comp"], reb=cfg["reb"],
+                lift_peak_um=float(np.nanmax(lift)),
                 F_peak_pos=max(f), F_peak_neg=min(f),
                 F_exp_pos=exp_p, F_exp_neg=exp_n,
                 pos_err_pct=(max(f) - exp_p) / exp_p * 100.0,
                 neg_err_pct=(min(f) - exp_n) / abs(exp_n) * 100.0,
                 p2_min_MPa=sim.p2_Pa.min() / 1e6,
                 p2_max_MPa=sim.p2_Pa.max() / 1e6)
+    return sim, rec, comp, reb
 
 
 def main():
@@ -78,11 +85,11 @@ def main():
     traces = []
     print(f"{'pair':12s} {'F+':>8s} {'exp+':>8s} {'F-':>8s} {'exp-':>8s}")
     for name, cfg in PAIRS.items():
-        sim, rec = run_pair(name, cfg, rows)
+        sim, rec, comp, reb = run_pair(name, cfg, rows)
         recs.append(rec)
         print(f"{name:12s} {rec['F_peak_pos']:8.1f} {rec['F_exp_pos']:8.1f} "
               f"{rec['F_peak_neg']:8.1f} {rec['F_exp_neg']:8.1f}")
-        traces.append((name, sim))
+        traces.append((name, sim, comp, reb))
     p = Path(args.out) / "transient_loops.csv"
     with p.open("w", encoding="utf-8", newline="") as f:
         w = csv.DictWriter(f, fieldnames=list(recs[0]))
@@ -91,19 +98,23 @@ def main():
     p = Path(args.out) / "transient_loop_timeseries.csv"
     with p.open("w", encoding="utf-8", newline="") as f:
         w = csv.writer(f)
-        w.writerow(["pair", "t_s", "v_mps", "F_N", "p1_MPa", "p2_MPa"])
-        for name, sim in traces:
+        w.writerow(["pair", "t_s", "v_mps", "F_N", "p1_MPa", "p2_MPa",
+                    "lift_um"])
+        for name, sim, comp, reb in traces:
             for i in range(len(sim.t)):
+                dp = sim.p2_Pa[i] - sim.p1_Pa[i]
+                table = comp if dp >= 0.0 else reb
                 w.writerow([name, sim.t[i], sim.v1_mps[i],
                             sim.F_dynamic_N[i], sim.p1_Pa[i] / 1e6,
-                            sim.p2_Pa[i] / 1e6])
+                            sim.p2_Pa[i] / 1e6,
+                            table.lift_at(abs(dp))])
     print(p)
     try:
         import matplotlib
         matplotlib.use("Agg")
         import matplotlib.pyplot as plt
         fig, axes = plt.subplots(1, 3, figsize=(12, 3.6), sharey=True)
-        for ax, (name, sim) in zip(axes, traces):
+        for ax, (name, sim, _c, _r) in zip(axes, traces):
             ax.plot(sim.v1_mps, sim.F_dynamic_N, lw=1.6)
             ax.axhline(0, color="k", lw=0.6)
             ax.axvline(0, color="k", lw=0.6)

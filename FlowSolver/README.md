@@ -538,6 +538,11 @@ Abs1 闭 +756 N/−2648 N（实验 +860/−2890）、Abs1 开 +599 N/−2199 N
 `transient_loop.py` 同时输出逐点 `transient_loop_timeseries.csv` 与
 三联图 `transient_loop.png`，便于检查换向和形状。
 
+FSI 表同时携带每个工作点的 `h_port_um`/`A_flow_mm2`；瞬态输出新增
+`lift_um` 列，`transient_loops.csv` 记录峰值开度（本组工况 186–251 µm）。
+该开度由稳态表按 Δp 插值，用于对照 ReSTACKOR 阀口开度/面积，
+不是独立升程动力学状态。
+
 
 ### 窗口分布载荷（v2，可选）
 
