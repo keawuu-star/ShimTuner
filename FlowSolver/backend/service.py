@@ -449,7 +449,10 @@ def _physics_from(inp) -> cf.PhysicsModelSpec:
             force_model=getattr(inp, "force_model", "dp_effective"),
             load_start_radius_mm=load_r0,
             compression_area_mm2=compression_area,
-            rebound_area_mm2=getattr(inp, "rebound_area_mm2", None))
+            rebound_area_mm2=getattr(inp, "rebound_area_mm2", None),
+            gas_preload_MPa=getattr(inp, "gas_preload_MPa", 1.5) or 1.5,
+            gas_volume_mL=getattr(inp, "gas_volume_mL", 50.0) or 50.0,
+            stroke_mm=float(getattr(inp, "stroke_mm", 0.0) or 0.0))
     except ValueError as exc:
         raise ValidationError(f"物理模型口径非法: {exc}") from exc
 

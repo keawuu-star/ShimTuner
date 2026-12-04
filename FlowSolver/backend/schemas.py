@@ -85,10 +85,13 @@ class PhysicsInput(BaseModel):
                         "ports", "port_ring"] = "legacy_full_land"
     flow_area_model: Literal["min_normal", "curtain",
                              "paper_perimeter"] = "min_normal"
-    force_model: Literal["dp_effective", "paper_chambers"] = "dp_effective"
+    force_model: Literal["dp_effective", "paper_chambers", "chamber_network"] = "dp_effective"
     load_start_radius_mm: float | None = Field(default=None, gt=0, le=1000)
     compression_area_mm2: float | None = Field(default=None, gt=0, le=1e6)
     rebound_area_mm2: float | None = Field(default=None, gt=0, le=1e6)
+    gas_preload_MPa: float = Field(default=1.5, gt=0, le=50)
+    gas_volume_mL: float = Field(default=50.0, gt=0, le=1e5)
+    stroke_mm: float = Field(default=0.0, ge=0, le=2000)
 
 
 class AnalyzeRequest(BaseModel):

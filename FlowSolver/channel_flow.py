@@ -46,6 +46,7 @@ from typing import Sequence
 import numpy as np
 
 from physics_models import PhysicsModelSpec
+import chamber as chamber_mod
 
 # NumPy ≥2.0 把 trapz 改名为 trapezoid, 且旧名已移除
 _trapz = np.trapezoid if hasattr(np, "trapezoid") else np.trapz  # noqa: B010
@@ -453,6 +454,10 @@ class FlowResult:
     # ---- 边界压力（表压，非腔室动态模型；供标准输出/调试）----
     p_compression_Pa: float = 0.0
     p_rebound_Pa: float = 0.0
+    # ---- P2 准静态腔室网络 ----
+    p_gas_Pa: float = 0.0
+    gas_volume_m3: float = 0.0
+    F_chamber_network_N: float = 0.0
 
     def summary(self) -> str:
         s = (f"Q = {self.Q_m3s*1e3:.4f} L/s | v = {self.v_mps:.3f} m/s | "
@@ -717,16 +722,34 @@ def solve_point(Q_m3s: float, piston: PistonSpec, fluid: FluidSpec,
     F_pressure_chambers = (p_up - p_back) * (
         A_p if str(direction).lower() != "rebound"
         else piston.area_effective_m2())
+    chamber_result = None
     if phys.force_model == "paper_chambers":
         F_damper = F_pressure_chambers
+    elif phys.force_model == "chamber_network":
+        chamber_result = chamber_mod.solve_chamber(
+            piston, fluid, dp_total, str(direction).lower(),
+            spec=chamber_mod.ChamberSpec(
+                gas_preload_MPa=phys.gas_preload_MPa,
+                gas_volume_mL=phys.gas_volume_mL,
+                stroke_mm=phys.stroke_mm,
+            ))
+        F_damper = abs(chamber_result.force_dynamic_N)
     else:
         F_damper = dp_total * A_force
-    if str(direction).lower() == "rebound":
-        p_compression = p_back
-        p_rebound = p_up
+    if chamber_result is not None:
+        p_compression = chamber_result.p_compression_Pa
+        p_rebound = chamber_result.p_rebound_Pa
+        p_gas = chamber_result.p_gas_Pa
+        gas_volume = chamber_result.gas_volume_m3
     else:
-        p_compression = p_up
-        p_rebound = p_back
+        p_gas = 0.0
+        gas_volume = 0.0
+        if str(direction).lower() == "rebound":
+            p_compression = p_back
+            p_rebound = p_up
+        else:
+            p_compression = p_up
+            p_rebound = p_back
 
     # ---- 诊断 ----
     Re = float(fluid.rho * u[0] * h[0] / mu) if mu > 0 else 0.0
@@ -766,7 +789,10 @@ def solve_point(Q_m3s: float, piston: PistonSpec, fluid: FluidSpec,
         F_pressure_chambers_N=F_pressure_chambers,
         F_damper_model=F_damper,
         p_compression_Pa=p_compression,
-        p_rebound_Pa=p_rebound)
+        p_rebound_Pa=p_rebound,
+        p_gas_Pa=p_gas, gas_volume_m3=gas_volume,
+        F_chamber_network_N=(abs(chamber_result.force_dynamic_N)
+                             if chamber_result is not None else 0.0))
 
 
 def solve_curve(velocities_mps: Sequence[float], piston: PistonSpec,

@@ -71,6 +71,7 @@ Q ──▶ 活塞窗口(射流) ──▶ 截流面积 A_th ──▶ 径向间
 | `channel_flow.py` | 物理内核：`PistonSpec` / `FluidSpec` / `PowerLawGap` / `ArrayGap` / `solve_point` / `solve_split`（常通孔并联）/ `solve_curve`，自带数值自检 |
 | `optimization.py` | 目标 v–F 反推内核：离散片库、归一化误差带、确定性搜索、完整目标重排与高保真复核 |
 | `flow_checker.py` | Tk GUI（深色主题、双图、KPI/告警面板；含常通孔 Ø/个数/C_d） |
+| `chamber.py` | P2 准静态腔室压力网络（气室绝热 p2/p1、Eq.11 力，实验口径） |
 | `couple_demo.py` | Q→w→P→w′ 定点迭代命令行演示 |
 | `backend/` | FastAPI 服务：`/api/health`、`/api/config`、`/api/models`、`/api/analyze`、`/api/iterate`、`/api/rod-curve`、可取消的 `/api/optimize` |
 | `desktop/` | Electron 桌面版（Flow Studio：单点 / 耦合 / Q–F / v–F / 目标反推） |
@@ -324,6 +325,7 @@ write_csv([row], "result.csv")
 | `flow_area_model` | `min_normal`（默认）/ `curtain` / `paper_perimeter` | `paper_perimeter` 为整圈外缘周向挠度积分（`A=r_out·Σh(θ)·Δθ`，不是单点 `2πa1h`） |
 | `force_model` | `dp_effective`（默认） | `F=Δp·A_force`（旧行为） |
 | | `paper_chambers` | 压缩 `F=Δp·A_p`、回弹 `F=Δp·A_eff`（论文 Eq.11 的稳态近似） |
+| | `chamber_network` | P2 准静态腔室：气室绝热 p_gas、p2/p1、`F=A_p p2−A_eff p1−F_static`（实验口径） |
 | `load_start_radius_mm` / `compression_area_mm2` / `rebound_area_mm2` | 可选 | 显式给 `r0` 或 As；缺省由几何反算 |
 
 `/api/analyze` 放在 `physics{...}`；`/api/iterate` 的同名字段直接放在 `iterate{...}`。
@@ -344,7 +346,7 @@ write_csv([row], "result.csv")
 ```text
 load   : legacy_full_land | paper_annulus | ports | port_ring
 flow   : min_normal | curtain | paper_perimeter
-force  : dp_effective | paper_chambers
+force  : dp_effective | paper_chambers | chamber_network
 kernel : layered2d | axisymmetric | auto
 ```
 
@@ -447,7 +449,24 @@ python FlowSolver/paper_validation.py --model paper \
 `area_bypass_m2()` 为四者之和；`solve_split` 按面积比例把 `Q_bypass` 拆到
 `Q_needle/Q_fixed/Q_clicker/Q_leak`，并输出对应 `A_*`、`FlowResult` 字段。默认后两项为 0，
 因此 legacy 结果不变。API 的 `PistonInput` 已暴露这两个字段；这是 Level 2 的支路记账，
-真正的腔室压力网络、层流泄漏与 Fshaft 仍在 P2 后续。
+真正的瞬态腔室压力网络、层流泄漏与 Fshaft 仍在 P2 后续。
+
+### P2 准静态腔室网络（实验口径）
+
+`FlowSolver/chamber.py` 提供 `force_model=chamber_network`：
+
+```text
+p_gas = p0 * (V0/V)^gamma,  V = V0 - A_rod*stroke
+压缩: p2 = p_gas, p1 = max(p_gas - dp, 0)
+回弹: p1 = p_gas + dp, p2 = p_gas
+F = A_p*p2 - A_eff*p1 - (A_p - A_eff)*p0
+```
+
+`stroke=0`（中位/最大速度）时退化为 `±A_eff·Δp`；`stroke>0` 用于观察气室压缩。
+这是准静态网络，不含 p1/p2/p3 质量守恒、浮活塞、泄漏和瞬态项，**不是完整 Eq.11**。
+用 P1 参数跑 30 点为 12.05%，差于 `paper_chambers` 的 6.39%，因此状态标为 `experimental`，
+默认仍为 `legacy`；它的价值是先把 ReSTACKOR §7.7 的接口/字段/实验台打通。
+复现：`python FlowSolver/paper_validation.py --model chamber --params paper_analysis/validation/calibration.json --tag chamber_calibrated`。
 
 ### 窗口分布载荷（v2，可选）
 

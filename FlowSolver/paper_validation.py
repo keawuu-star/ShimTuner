@@ -149,6 +149,12 @@ def run(model: str, n_radial: int, n_theta: int, deck: float,
                 load_model="port_ring", flow_area_model="paper_perimeter",
                 force_model="paper_chambers", compression_area_mm2=area,
                 rebound_area_mm2=area)
+        elif model == "chamber":
+            # P2 准静态腔室网络：p2/p1 由气室压力与阀压差给出。
+            physics = cf.PhysicsModelSpec(
+                load_model="ports", flow_area_model="paper_perimeter",
+                force_model="chamber_network", compression_area_mm2=area,
+                rebound_area_mm2=area)
         else:
             physics = cf.PhysicsModelSpec(
                 load_model="ports", flow_area_model="min_normal",
@@ -209,7 +215,7 @@ def _metrics(rows, model):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--model", choices=["legacy", "paper", "ports", "port_ring"],
+    ap.add_argument("--model", choices=["legacy", "paper", "ports", "port_ring", "chamber"],
                     default="paper")
     ap.add_argument("--n-radial", type=int, default=24)
     ap.add_argument("--n-theta", type=int, default=12)
@@ -217,6 +223,8 @@ def main():
     ap.add_argument("--params", default="",
                     help="calibration.json（含 params）；给出后启用标定参数")
     ap.add_argument("--out", default=str(ROOT / "paper_analysis" / "validation"))
+    ap.add_argument("--tag", default="",
+                    help="输出文件名标签；默认 calibrated 或模型名")
     args = ap.parse_args()
     params = None
     if args.params:
@@ -226,7 +234,7 @@ def main():
                params=params)
     outdir = Path(args.out)
     outdir.mkdir(parents=True, exist_ok=True)
-    tag = "calibrated" if params else args.model
+    tag = args.tag or ("calibrated" if params else args.model)
     csv_path = outdir / f"paper_{tag}.csv"
     with csv_path.open("w", newline="", encoding="utf-8-sig") as f:
         w = csv.DictWriter(f, fieldnames=list(rows[0]))

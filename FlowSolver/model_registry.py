@@ -193,6 +193,27 @@ FORCE_MODELS = (
         status="stable",
         source="Skackauskas et al. 2017, Eq. 11/16",
     )),
+    _add(ModelDescriptor(
+        id="chamber_network", category="force",
+        label="准静态腔室压力（P2 实验）",
+        summary="p2/p1 由气室绝热压力与阀压差给出，F=S2p2−S1p1−F_static。",
+        description="准静态压力网络：气室压力按杆侵入体积变化；"
+                    "stroke=0 时退化为 ±A_eff·Δp。"
+                    "不是完整 p1/p2/p3 瞬态网络。",
+        params=(
+            ParamSpec("gas_preload_MPa", "气室初始压力", unit="MPa",
+                      default=1.5, minimum=0.1, maximum=20.0,
+                      help="气室初始绝对压力"),
+            ParamSpec("gas_volume_mL", "气室初始体积", unit="mL",
+                      default=50.0, minimum=1.0, maximum=2000.0,
+                      help="气室初始体积"),
+            ParamSpec("stroke_mm", "活塞行程", unit="mm",
+                      default=0.0, minimum=0.0, maximum=200.0,
+                      help="压缩为正；0=中位/最大速度"),
+        ),
+        status="experimental",
+        source="Skackauskas et al. 2017, Eq. 3/11",
+    )),
 )
 
 # ---------------------------------------------------------------------------

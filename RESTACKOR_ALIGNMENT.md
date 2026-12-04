@@ -5,7 +5,7 @@
 > 规则：**每次实现/模型变更后，必须更新本文档**。新增版本记录、更新受影响章节、记录测试证据和新的缺口；
 > 未经验证的条目不得标为通过。
 
-- 当前代码基线：`d2563dc`（2026-12-04）
+- 当前代码基线：`155bc41`（2026-12-04）
 - 最近更新：2026-12-04
 - 总体结论：**Level 2 partial**。已实现最小法向候选流通面积、Fstack/Fshaft 分离、
   可选物理口径与统一模型目录/实验台；**不等价于 ReStackor 完整模型**。
@@ -50,11 +50,11 @@ model_level        = level2-partial
 effective_flow_area= true（min_normal：outer + side；paper_perimeter：整圈外缘周向积分；inner 可选）
 physics_model_switch = true（legacy_full_land / paper_annulus / ports / port_ring；
                         min_normal / curtain / paper_perimeter；
-                        dp_effective / paper_chambers；默认 legacy）
+                        dp_effective / paper_chambers / chamber_network；默认 legacy）
 direction_dependent_cd = true（C_d 与 C_d_rebound 分开；默认相等以保持旧行为）
 fixed_additional_orifice = true（PistonSpec.fixed_orifice_area_mm2，与针阀并联）
 parallel_branches        = true（needle/fixed/clicker/leak 分项面积与流量；clicker/leak 默认 0）
-chamber_pressure_network = false（下一阶段）
+chamber_pressure_network = quasi-static experimental（chamber_network：气室绝热 p2/p1 + Eq.11 力；无瞬态 p1/p2/p3）
 external_calibration = true（`calibration.py`：训练/留出分离，7 参数标定，输出 calibration.json）
 model_registry     = true（`model_registry.py` 单一清单；`GET /api/models`；CLI --check）
 standard_result_schema = true（`restackor_result.py`；`meta.standard_result`；CSV 导出；schema_version/input_hash）
@@ -119,4 +119,5 @@ A_eff = min(A_outer, A_side)，其中 A_outer 为外缘弧长×间隙，A_side �
 | 2026-12-04 | `da838af` | 请求级 `calibration_id` 透传到 `meta.standard_result`，README/§18 补充 | 106+22 测试；smoke:iterate 193.5 N 不变 | §18 标定版本可追溯性提升；自动套用仍不做 |
 | 2026-12-04 | `889f2fe` | 标准结果 `area_closed`/`area_wide_open` 由 P2 支路面积填充（旧结果仍空） | 107+22 测试 | §10 标准输出字段更完整 |
 | 2026-12-04 | `e03ddb2` | `F_mid_N`/`F_base_N` 按 valve_type 输出，API meta 暴露 | 109+22 测试 | §7.7 Fshaft 分解可调试；腔室耦合仍未做 |
+| 2026-12-04 | 待提交 | P2 准静态腔室网络 `chamber_network`（气室绝热/行程项/Eq.11 力）、API/模型台/runner | 114+22 测试；30 点 12.05%（P1 参数，差于 paper_chambers 6.39%，仅实验口径） | §7.7 从“仅支路记账”推进到“准静态腔室压力”；瞬态 p1/p2/p3/浮活塞/泄漏仍未实现 |
 > 下一次实现完成后，请在此表追加一行，并更新上方受影响章节、能力快照和验证证据。

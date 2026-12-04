@@ -368,3 +368,22 @@ python FlowSolver/paper_validation.py --model paper \
   因此 `paper_chambers` 仍只是准静态力口径，不应当作完整 Eq.11。
 - 下一步优先级：p1/p2/p3 三节点压力 + 浮活塞/绝热气体 + 层流泄漏，再校准；
   在此之前不再增加纯拟合参数。
+
+### 10.7 P2 准静态腔室网络（实验口径，2026-12-04）
+
+新增 `force_model=chamber_network`（`FlowSolver/chamber.py`），把论文 Eq.11 的压力项显式化：
+
+- 气室绝热压力 `p_gas = p0·(V0/V)^γ`，`V = V0 − A_rod·stroke`，`V` 下限为 `0.05·V0`；
+- 压缩：`p2=p_gas`、`p1=max(p_gas−Δp, 0)`；回弹：`p1=p_gas+Δp`、`p2=p_gas`；
+- `F=A_p·p2−A_eff·p1`，再减静止预载 `F_static=(A_p−A_eff)·p0`；
+- `stroke=0` 时退化为 `±A_eff·Δp`，行程项用于检查气室压缩的影响。
+
+这是**准静态**网络，不含 p1/p2/p3 的质量守恒/浮活塞/泄漏/瞬态项。用 P1 标定参数在 12×8 上跑 30 点：
+整体 MAPE **12.05%**、RMSE 130.95 N；Abs1 压缩闭 21.92%、压缩开 15.45%、回弹闭 14.15%、回弹开 1.89%、
+Abs2 压缩 12.43%、回弹 6.47%。它比 `paper_chambers` 的 6.39% 差，原因是 `stroke=0` 时力等效于
+`A_eff·Δp`，与 P1 按 `A_p` 标定的 Cd 不自洽；不能直接拿来做“精度提升”。
+
+但它是 **ReSTACKOR 对齐的第一块**：请求字段、`PhysicsModelSpec`、`/api/models`、桌面模型实验台和
+`paper_validation --model chamber` 都已接通，后续可在这个接口上补 p1/p2/p3 动态方程，而不改 API。
+结果文件：`paper_analysis/validation/paper_chamber_calibrated.csv` 与
+`paper_chamber_calibrated_metrics.json`。

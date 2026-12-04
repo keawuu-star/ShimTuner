@@ -45,6 +45,7 @@ class PhysicsModelSpec:
     force_model:
       * dp_effective: F=Δp·A_force（旧行为）
       * paper_chambers: 压缩 F=Δp·A_p，回弹 F=Δp·A_eff
+      * chamber_network: 准静态气室压力 p2/p1，F=S2p2−S1p1−F_static
     """
 
     load_model: str = "legacy_full_land"
@@ -53,6 +54,9 @@ class PhysicsModelSpec:
     load_start_radius_mm: float | None = None
     compression_area_mm2: float | None = None
     rebound_area_mm2: float | None = None
+    gas_preload_MPa: float = 1.5
+    gas_volume_mL: float = 50.0
+    stroke_mm: float = 0.0
 
     def __post_init__(self):
         lm = str(self.load_model or "legacy_full_land").lower()
@@ -73,6 +77,15 @@ class PhysicsModelSpec:
             if val is not None and val <= 0:
                 raise ValueError(f"{name} 必须 > 0（或留空）")
             object.__setattr__(self, name, val)
+        for name in ("gas_preload_MPa", "gas_volume_mL"):
+            val = _as_float(getattr(self, name))
+            if val is None or val <= 0:
+                raise ValueError(f"{name} 必须 > 0")
+            object.__setattr__(self, name, val)
+        stroke = _as_float(getattr(self, "stroke_mm"))
+        if stroke is None or stroke < 0:
+            raise ValueError("stroke_mm 必须 ≥ 0")
+        object.__setattr__(self, "stroke_mm", stroke)
 
     # ---- 结果标识 ----
     def to_dict(self) -> dict:
@@ -83,6 +96,9 @@ class PhysicsModelSpec:
             "load_start_radius_mm": self.load_start_radius_mm,
             "compression_area_mm2": self.compression_area_mm2,
             "rebound_area_mm2": self.rebound_area_mm2,
+            "gas_preload_MPa": self.gas_preload_MPa,
+            "gas_volume_mL": self.gas_volume_mL,
+            "stroke_mm": self.stroke_mm,
         }
 
     def describe(self) -> str:
@@ -96,6 +112,7 @@ class PhysicsModelSpec:
             "paper_perimeter": "整圈外缘周长",
             "dp_effective": "Δp·A_force",
             "paper_chambers": "论文腔室压力",
+            "chamber_network": "准静态腔室压力",
         }
         return (f"{names[self.load_model]} / {names[self.flow_area_model]} / "
                 f"{names[self.force_model]}")
