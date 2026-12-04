@@ -479,7 +479,7 @@ F = A_p*p2 - A_eff*p1 - (A_p - A_eff)*p0
 ```
 
 `stroke=0`（中位/最大速度）时退化为 `±A_eff·Δp`；`stroke>0` 用于观察气室压缩。
-这是准静态网络，不含 p1/p2/p3 质量守恒、浮活塞、泄漏和瞬态项，**不是完整 Eq.11**。
+这是准静态网络：气室绝热、浮活塞力平衡 `(Ff2+m2g)/A_p` 已计入，但不含 p1/p2/p3 质量守恒、瞬态项和泄漏耦合，**不是完整 Eq.11**。
 用 P1 参数跑 30 点为 12.05%，差于 `paper_chambers` 的 6.39%，因此状态标为 `experimental`，
 默认仍为 `legacy`；它的价值是先把 ReSTACKOR §7.7 的接口/字段/实验台打通。
 复现：`python FlowSolver/paper_validation.py --model chamber --params paper_analysis/validation/calibration.json --tag chamber_calibrated`。

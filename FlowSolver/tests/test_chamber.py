@@ -78,5 +78,18 @@ class ChamberTests(unittest.TestCase):
         self.assertAlmostEqual(res.F_chamber_network_N, res.F_damper, places=9)
 
 
+    def test_floating_piston_balance_offset(self):
+        piston = _piston()
+        fluid = cf.FluidSpec(rho=860.0, cSt=32.0)
+        base = chamber.solve_chamber(piston, fluid, 0.0, "compression",
+                                     chamber.ChamberSpec())
+        loaded = chamber.solve_chamber(
+            piston, fluid, 0.0, "compression",
+            chamber.ChamberSpec(floating_mass_kg=0.02))
+        self.assertLess(loaded.p_compression_Pa, base.p_compression_Pa)
+        self.assertGreater(base.p_compression_Pa
+                           - loaded.p_compression_Pa, 0.0)
+
+
 if __name__ == "__main__":
     unittest.main()

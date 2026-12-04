@@ -31,11 +31,16 @@ class ChamberSpec:
     gas_volume_mL: float = 50.0
     stroke_mm: float = 0.0
     gamma: float = GAMMA_DEFAULT
+    floating_mass_kg: float = 0.0
+    floating_friction_N: float = 0.0
+    gravity: float = 9.81
 
     def __post_init__(self):
         for name in ("gas_preload_MPa", "gas_volume_mL", "gamma"):
             if float(getattr(self, name)) <= 0:
                 raise ValueError(f"{name} 必须 > 0")
+        if self.floating_mass_kg < 0 or self.floating_friction_N < 0:
+            raise ValueError("浮活塞质量/摩擦力必须 >= 0")
         if float(self.stroke_mm) < 0:
             raise ValueError("stroke_mm 必须 ≥ 0")
 
@@ -84,12 +89,17 @@ def solve_chamber(piston, fluid, dp_valve_Pa: float, direction: str,
     a_p = piston.area_piston_m2()
     a_eff = piston.area_effective_m2()
     dp = float(dp_valve_Pa)
+    # 浮活塞准静态力平衡：S3 p3 - S3 p2 - (Ff2 + m2 g) = 0
+    a3 = piston.area_piston_m2()
+    offset = (spec.floating_friction_N
+              + spec.floating_mass_kg * spec.gravity) / a3
+    p_gas_chamber = max(p_gas - offset, 1.0)
     if direction == "compression":
-        p_comp = p_gas
-        p_reb = max(p_gas - dp, 0.0)
+        p_comp = p_gas_chamber
+        p_reb = max(p_gas_chamber - dp, 0.0)
     else:
-        p_comp = p_gas
-        p_reb = p_gas + dp
+        p_comp = p_gas_chamber
+        p_reb = p_gas_chamber + dp
 
     force_total = a_p * p_comp - a_eff * p_reb
     force_static = (a_p - a_eff) * p0
