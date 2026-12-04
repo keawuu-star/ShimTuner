@@ -75,6 +75,7 @@ class PistonSpec:
     bypass_d_mm: float = 0.0         # 单个常通孔直径（0 = 无）
     bypass_n: int = 0                # 常通孔个数
     bypass_Cd: float = 0.62          # 常通孔流量系数
+    fixed_orifice_area_mm2: float = 0.0  # 固定附加孔总面积（论文 Q2；与针阀并联）
 
     def validate(self) -> None:
         if not (0 < self.d_rod_mm < self.d_piston_mm):
@@ -98,6 +99,8 @@ class PistonSpec:
             raise ValueError("常通孔个数 > 0 时直径必须 > 0")
         if not (0 < self.bypass_Cd <= 1):
             raise ValueError("常通孔流量系数需在 (0, 1]")
+        if self.fixed_orifice_area_mm2 < 0:
+            raise ValueError("固定附加孔面积不能为负")
 
     # ---- 派生量 (SI) ----
     def area_effective_m2(self) -> float:
@@ -161,16 +164,16 @@ class PistonSpec:
         """活塞杆截面积 π/4·d_rod² —— 杆侵入油缸的体积速度 = A_rod·v."""
         return 0.25 * math.pi * (self.d_rod_mm * 1e-3) ** 2
 
-    def area_bypass_m2(self) -> float:
-        """常通孔总面积 = n·π/4·d²（固定几何，与阀片挠度无关）.
-
-        常通孔与"窗口-阀片间隙"并联：总流量 Q_valve 分成
-        Q_main（经阀片间隙，受迭代影响）+ Q_bypass（经常通孔，只由 Δp 决定）。
-        """
+    def area_needle_m2(self) -> float:
+        """可调针阀（常通孔）总面积 = n·π/4·d²."""
         if self.bypass_n <= 0 or self.bypass_d_mm <= 0:
             return 0.0
         return (self.bypass_n * 0.25 * math.pi
                 * (self.bypass_d_mm * 1e-3) ** 2)
+
+    def area_bypass_m2(self) -> float:
+        """并联固定孔总面积 = 针阀 + 固定附加孔 Q2."""
+        return self.area_needle_m2() + self.fixed_orifice_area_mm2 * 1e-6
 
 
 # ============================================================
@@ -401,7 +404,9 @@ class FlowResult:
     r_curtain_m: float = 0.0         # 节流帘幕半径（窗口外缘）
     w_curtain_m: float = 0.0         # 帘幕周向弧长（外缘弧长）
     force_area_m2: float = 0.0       # 阻尼力所用面积（mid=A_eff / base=A_rod）
-    A_bypass_m2: float = 0.0         # 常通孔总面积
+    A_bypass_m2: float = 0.0         # 常通孔总面积（针阀 + 固定附加孔 Q2）
+    A_needle_m2: float = 0.0         # 可调针阀面积
+    A_fixed_m2: float = 0.0          # 固定附加孔面积
     # ---- 有效流通面积（文档 RESTACKOR §7.5）----
     A_curtain_m2: float = 0.0        # 旧模型：窗口外缘帘幕面积
     A_flow_m2: float = 0.0           # 当前有效流通面积（A_th 的语义）
@@ -474,6 +479,8 @@ def solve_split(Q_total_m3s: float, piston: PistonSpec, fluid: FluidSpec,
         res.Q_total_m3s = Q_total
         res.Q_bypass_m3s = 0.0
         res.A_bypass_m2 = 0.0
+        res.A_needle_m2 = 0.0
+        res.A_fixed_m2 = 0.0
         return res
 
     rho = fluid.rho
@@ -511,6 +518,8 @@ def solve_split(Q_total_m3s: float, piston: PistonSpec, fluid: FluidSpec,
     res.Q_total_m3s = Q_total
     res.Q_bypass_m3s = max(Q_total - Q_main, 0.0)
     res.A_bypass_m2 = A_b
+    res.A_needle_m2 = piston.area_needle_m2()
+    res.A_fixed_m2 = piston.fixed_orifice_area_mm2 * 1e-6
     A_force = (float(force_area_m2) if force_area_m2
                else piston.area_effective_m2())
     res.v_mps = Q_total / A_force

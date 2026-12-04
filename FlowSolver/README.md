@@ -375,6 +375,29 @@ python FlowSolver/paper_validation.py --model port_ring --out paper_analysis/val
 36.01%；`paper` 整体 36.30%，Abs1 压缩闭 12.57%。论文模式只解决了“载荷/流通/力”口径一致性，
 仍缺腔室压力、真实针阀和完整窗口几何，**不应作为默认产品模型**；默认仍为 legacy。
 
+### P1 外部数据标定（方向相关 Cd + 固定附加孔，可选）
+
+`FlowSolver/calibration.py` 用论文 30 个实验点做**训练/留出分离**标定：
+
+- 训练 v=0.05/0.20/0.40（18 点）；留出 v=0.10/0.30（12 点）；
+- 5 个参数：`h_deck`、`C_d_comp`、`C_d_reb`、压缩侧固定附加孔面积（abs1/abs2 各一）；
+- 输出 `paper_analysis/validation/calibration.json`，再把参数交给
+  `paper_validation.py --params` 重跑，避免把标定参数硬编码进正演模型。
+
+```bash
+python FlowSolver/calibration.py --fit --n-radial 12 --n-theta 8 --rounds 3
+python FlowSolver/paper_validation.py --model paper \
+  --params paper_analysis/validation/calibration.json --n-radial 24 --n-theta 12
+```
+
+当前标定结果（12×8）：训练 MAPE 8.80%、留出 8.83%、全 30 点 9.83%（未标定 paper 为
+36.30%）。24×12 冷启动全 30 点为 10.07%（顺序扫描 11.24%）。标定参数为 `h_deck=0.014 mm`、`C_d_comp=0.471`、
+`C_d_reb=0.320`、`A_fixed_comp1=4.125 mm²`、`A_fixed_comp2=0`；这些参数是**等效补偿**，
+不是普适材料常数，默认仍不启用。详见 `汇报/论文Skackauskas2017数据验证与精度提升规划.md` §10。
+
+> 方向相关 `C_d` 与固定附加孔 Q2 都符合论文 Eq.1–2 的并联支路框架；下一步应补腔室/气室/
+> 泄漏网络，而不是继续增加纯拟合参数。
+
 ### 窗口分布载荷（v2，可选）
 
 `iterate.window_load=true` 时，阀片载荷由"环向均布"改为**连续分布函数**（不是阶跃掩膜）：

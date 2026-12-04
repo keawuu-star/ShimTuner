@@ -47,6 +47,7 @@ class IterationSpec:
                  max_iter: int = 25, relax_step_um: float = 150.0,
                  nl: bool = False, n_radial: int = 16, n_theta: int = 12,
                  grid: int = 240, C_d: float = 0.70, C_f: float = 0.30,
+                 C_d_rebound: float | None = None,
                  window_load: bool = False, window_contrast: float | None = None,
                  sector_reduction: bool = True,
                  sector_load: bool | None = None,
@@ -71,6 +72,9 @@ class IterationSpec:
         self.n_theta = int(n_theta)
         self.grid = int(grid)
         self.C_d = float(C_d)
+        # 压缩/回弹分别的流量系数（论文 §3.1 明确两者几何不同，可用不同 Cd）
+        self.C_d_rebound = (float(C_d) if C_d_rebound is None
+                            else float(C_d_rebound))
         self.C_f = float(C_f)
         # 窗口分布载荷（v2）：周向平滑调制 W(θ) + N 个圆形射流冲击压强叠加。
         # 旧参数 sector_load 作为兼容别名（旧的"阶跃掩膜"已删除）。
@@ -119,7 +123,8 @@ class IterationSpec:
                     max_iter=self.max_iter, relax_step_um=self.relax_step_um,
                     nl=self.nl, n_radial=self.n_radial,
                     n_theta=self.n_theta, n_theta_eff=self.n_theta_eff(),
-                    grid=self.grid, C_d=self.C_d, C_f=self.C_f,
+                    grid=self.grid, C_d=self.C_d,
+                    C_d_rebound=self.C_d_rebound, C_f=self.C_f,
                     window_load=self.window_load,
                     window_contrast=self.window_contrast,
                     sector_reduction=self.sector_reduction,
@@ -358,6 +363,7 @@ def iterate_point(v_mps: float, piston, fluid, stack: LayeredStack,
     area_seed = 2.0 * math.pi * piston.r_outer_m() * 0.15e-3
     t0 = time.perf_counter()
 
+    C_d = (spec.C_d_rebound if direction == "rebound" else spec.C_d)
     for it in range(1, spec.max_iter + 1):
         area_raw = _stack_outer_area(stack, piston, piston.h_deck_m(),
                                      w_fallback=w)
@@ -379,7 +385,7 @@ def iterate_point(v_mps: float, piston, fluid, stack: LayeredStack,
         # 常通孔并联：总流量按压力自动拆分（常通孔几何固定、不随 w 变化）
         res = cf.solve_split(
             Q, piston, fluid, gap, n_grid=spec.grid,
-            C_d=spec.C_d, C_f=spec.C_f, force_area_m2=A_force,
+            C_d=C_d, C_f=spec.C_f, force_area_m2=A_force,
             flow_area_model=getattr(spec, "flow_area_model", "min_normal"),
             inner_edge_open=getattr(spec, "inner_edge_open", False),
             physics=getattr(spec, "physics", None), direction=direction)
@@ -434,7 +440,7 @@ def iterate_point(v_mps: float, piston, fluid, stack: LayeredStack,
                       outer_area_m2=outer_area)
     fin = cf.solve_split(
         Q, piston, fluid, gap, n_grid=spec.grid,
-        C_d=spec.C_d, C_f=spec.C_f, force_area_m2=A_force,
+        C_d=C_d, C_f=spec.C_f, force_area_m2=A_force,
         flow_area_model=getattr(spec, "flow_area_model", "min_normal"),
         inner_edge_open=getattr(spec, "inner_edge_open", False),
         physics=getattr(spec, "physics", None), direction=direction)

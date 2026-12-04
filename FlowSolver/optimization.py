@@ -29,7 +29,7 @@ import coupling as cp
 import execution as ex
 
 
-MODEL_VERSION = "flow-fsi-v1.3"
+MODEL_VERSION = "flow-fsi-v1.4"
 RESULT_SCHEMA = "shimtuner-optimization-result/1"
 MODEL_CAPABILITIES = {
     "layered_contact": True,

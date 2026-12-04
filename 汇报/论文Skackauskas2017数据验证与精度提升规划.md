@@ -277,3 +277,76 @@ P0 的 `paper_chambers` 只是把力面积改成压缩 `A_p`/回弹 `A_eff`，�
 
 `port_ring` 已作为试验口径接入核心/API/桌面面板和 `paper_validation.py --model port_ring`，
 默认仍是 legacy；3 窗口推荐仍是 `ports + paper_perimeter + paper_chambers`。
+
+
+---
+
+## 10. P1 标定与留出验证（2026-12-04）
+
+### 10.1 方法
+
+把论文 30 个实验点按速度严格拆分，避免“用验证点调参”：
+
+- 训练：v = 0.05、0.20、0.40 m/s，每个工况 3 点，共 18 点；
+- 留出：v = 0.10、0.30 m/s，每个工况 2 点，共 12 点。
+
+标定 5 个物理参数：`h_deck`、压缩/回弹流量系数 `C_d_comp`/`C_d_reb`、压缩侧固定附加孔面积 `A_fixed_comp1/2`（减震器 1/2 各自）。回弹侧固定孔拟合结果为 0，保留参数但未启用。
+
+实现位置：`FlowSolver/calibration.py`；标定结果：`paper_analysis/validation/calibration.json`；标定后重跑：`FlowSolver/paper_validation.py --model paper --params paper_analysis/validation/calibration.json`。标定采用确定性的坐标搜索，目标为训练集平均绝对相对误差，未收敛点加罚。
+
+### 10.2 标定参数
+
+| 参数 | 值 | 说明 |
+|---|---:|---|
+| h_deck | 0.014 mm | 阀片底面初始间隙 |
+| C_d_comp | 0.471 | 压缩行程流量系数 |
+| C_d_reb | 0.320 | 回弹行程流量系数（论文明确两者可不同） |
+| A_fixed_comp1 | 4.125 mm² | abs1 压缩侧固定附加孔 Q2 等效面积 |
+| A_fixed_comp2 | 0.0 mm² | abs2 压缩侧不启用额外固定孔 |
+| A_fixed_reb1 | 0.0 mm² | 回弹侧不启用额外固定孔 |
+
+`C_d_comp` 偏低、`A_fixed_comp1` 偏大，说明当前 3 窗口等效几何与论文真实活塞细节仍有差距；这两个参数在补偿“窗口入口损失 + 固定孔分流”，不能当作普适材料常数。abs1 与 abs2 的固定孔不同，也提示两个活塞的附加孔几何并不相同。
+
+### 10.3 结果
+
+| 口径 | 训练 MAPE | 留出 MAPE | 全 30 点 MAPE | RMSE |
+|---|---:|---:|---:|---:|
+| 未标定 paper（12×8） | — | — | 36.30% | 657.2 N |
+| 标定 paper（12×8） | 8.80% | 8.83% | **9.83%** | 124.3 N |
+| 标定 paper（24×12，冷启动） | 10.05% | 10.18% | **10.07%** | 116.9 N |
+| 标定 paper（24×12，顺序扫描） | — | — | 11.24% | 132.5 N |
+
+> 冷启动=每个速度从 w=0 起算，避免非线性外缘面积反馈造成的路径依赖分支；顺序扫描是旧 runner 的单调连续加载。两种复算方式差约 1 个百分点，说明结论不依赖单一路径。
+
+24×12 分工况：
+
+| 工况 | MAPE | 峰值误差 | 低速误差 |
+|---|---:|---:|---:|
+| Abs1 压缩闭 | 7.03% | +5.06% | −15.85% |
+| Abs1 压缩开 | 22.22% | +16.08% | +1.27% |
+| Abs1 回弹闭 | 14.28% | −9.57% | −3.04% |
+| Abs1 回弹开 | 1.84% | +5.64% | −0.06% |
+| Abs2 压缩开 | 12.65% | −20.09% | −10.46% |
+| Abs2 回弹开 | 9.44% | +4.87% | −23.29% |
+
+标定后整体误差从 36.30% 降到 9.83%（12×8）/10.07%（24×12 冷启动；顺序扫描 11.24%），留出集 8.83% 与训练集 8.80% 基本一致，没有明显过拟合。Abs1 压缩闭从 12.57% 降到 7.03%，达到 P1 的“≤10%”门槛；但 Abs1 压缩开仍有 22.22%，是当前最差工况。
+
+![标定后 6 工况对比](../paper_analysis/validation/comparison_calibrated.png)
+
+### 10.4 结论与限制
+
+- 这次提升主要来自：压缩/回弹分别使用 `C_d`、固定附加孔 Q2、略微收紧 `h_deck`；说明“方向相关流量系数 + 并联固定支路”是有效且符合论文框架的。
+- 但 5 个标定参数仍不能代表唯一物理真值：3 窗口几何、入口圆角、针阀真实开度、油液牌号都没有完整数据；当前标定是在“等效几何”上补偿。
+- 因此：**默认 legacy 保持不动；论文口径是外部验证口径；标定参数只作为 P1 研究 profile，不能直接冒充任意减震器的普适参数。**
+- 下一步 P2 应优先补腔室/气室/泄漏网络与真实力方程，而不是继续增加拟合参数；否则容易把物理缺口吸收进 `C_d`。
+
+### 10.5 复现命令
+
+```text
+python FlowSolver/calibration.py --fit --n-radial 12 --n-theta 8 --rounds 3
+python FlowSolver/paper_validation.py --model paper \
+  --params paper_analysis/validation/calibration.json \
+  --n-radial 24 --n-theta 12
+```
+
+输出：`paper_analysis/validation/paper_calibrated.csv`、`paper_calibrated_metrics.json`、`calibration.json`。

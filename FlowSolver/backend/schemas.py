@@ -29,6 +29,7 @@ class PistonInput(BaseModel):
     bypass_d_mm: float = Field(default=0.0, ge=0, le=50)
     bypass_n: int = Field(default=0, ge=0, le=200)
     bypass_Cd: float = Field(default=0.62, gt=0, le=1)
+    fixed_orifice_area_mm2: float = Field(default=0.0, ge=0, le=100000)
 
 
 class FluidInput(BaseModel):
@@ -60,6 +61,7 @@ class CoefficientInput(BaseModel):
 
     C_d: float = Field(default=0.70, gt=0, le=5)
     C_f: float = Field(default=0.30, ge=0, le=5)
+    C_d_rebound: float | None = Field(default=None, gt=0, le=5)
 
 
 class OperatingInput(BaseModel):

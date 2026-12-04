@@ -45,12 +45,15 @@
 ## 当前模型能力快照
 
 ```text
-model_version      = flow-fsi-v1.3
+model_version      = flow-fsi-v1.4
 model_level        = level2-partial
 effective_flow_area= true（min_normal：outer + side；paper_perimeter：整圈外缘周向积分；inner 可选）
 physics_model_switch = true（legacy_full_land / paper_annulus / ports / port_ring；
                         min_normal / curtain / paper_perimeter；
                         dp_effective / paper_chambers；默认 legacy）
+direction_dependent_cd = true（C_d 与 C_d_rebound 分开；默认相等以保持旧行为）
+fixed_additional_orifice = true（PistonSpec.fixed_orifice_area_mm2，与针阀并联）
+external_calibration = true（`calibration.py`：训练/留出分离，5 参数标定，输出 calibration.json）
 model_registry     = true（`model_registry.py` 单一清单；`GET /api/models`；CLI --check）
 model_lab          = true（桌面“模型实验台”：多口径同工况对比/应用）
 solver_kernel_switch = true（layered2d / axisymmetric / auto；默认 layered2d）
@@ -71,13 +74,15 @@ A_eff = min(A_outer, A_side)，其中 A_outer 为外缘弧长×间隙，A_side �
 
 ## 最近验证证据
 
-- FlowSolver：83 项测试通过（新增 8 项物理口径测试，含 port_ring 几何）；
+- FlowSolver：93 项测试通过（新增 3 项标定/并联支路接口测试）；
 - DeflectionSolver：22 项测试通过；
 - `channel_flow.py` 自检通过；Electron `--smoke-test` / `--smoke-iterate` 通过；
 - `npm run smoke:optimize` 通过：归一化 RMSE 1.82%，带外 0/6；
 - `paper_validation.py --model legacy`：3 窗口 30 点整体 MAPE 31.16%，Abs1 压缩闭 36.01%；
 - `paper_validation.py --model paper`：3 窗口 30 点整体 MAPE 36.30%，Abs1 压缩闭 12.57%；
 - `paper_validation.py --model port_ring`：3 窗口 30 点整体 MAPE 37.12%/RMSE 583.5 N（试验口径，不替代 ports）；
+- `calibration.py` 12×8：训练 8.80%、留出 8.83%、全 30 点 9.83%/RMSE 124.3 N；24×12 冷启动全 30 点 10.07%/116.9 N（顺序扫描 11.24%/132.5 N）；
+- 标定参数：h_deck=0.014 mm、C_d_comp=0.471、C_d_reb=0.320、A_fixed_comp1=4.125 mm²、A_fixed_comp2=0；
 - 当前演示工况生效截面为 `side`：A_flow≈7.32 mm²；
 - 轴对称快路径 vs 2D 16×12 最大力差 ≤0.65%，标定系数 vK 1.0730。
 
@@ -98,6 +103,7 @@ A_eff = min(A_outer, A_side)，其中 A_outer 为外缘弧长×间隙，A_side �
 | 2026-12-01 | `ef333f7` | 最小法向有效面积 outer/side；Fstack/Fshaft 字段；level2-partial 能力 | 75+22 测试、smoke:optimize | §7.5 从“未实现”提升为“部分”；§7.7 部分 |
 | 2026-12-04 | `e55debe` | 可切换物理口径（载荷/流通/力）、API/UI、论文 runner、内径不再误报 | 82+22 测试；smoke single/iterate；论文 30 点 ×2 口径；整圈外缘周向积分 | §7.4/7.5/7.7 对照能力增强；默认行为不变 |
 | 2026-12-04 | `fdbe3cf` | 新增 `port_ring` 载荷口径（r_port 等面积环）与 UI/runner 开关 | 83+22 测试；用户 3 窗口 F–v 与论文 6 工况 30 点 ×3 口径 | 载荷形状对照能力；默认仍 legacy，ports 保持推荐 |
-| 2026-12-04 | 待提交 | 新增 `model_registry.py`、`GET /api/models`、`kernel` 请求字段、桌面“模型实验台” | 90+22 测试（1 skip）；smoke / smoke:models | §10 模型目录与接口能力增强；默认行为不变 |
+| 2026-12-04 | 待提交 | 新增 `model_registry.py`、`GET /api/models`、`kernel` 请求字段、桌面“模型实验台” | 90+22 测试；smoke / smoke:models | §10 模型目录与接口能力增强；默认行为不变 |
+| 2026-12-04 | 待提交 | 方向相关 `C_d`、固定附加孔 Q2、P1 外部标定/留出验证、`model_version=flow-fsi-v1.4` | 93+22 测试；calibration 训练/留出 8.80/8.83%；全 30 点 9.83%（12×8）/10.07%（24×12 冷启动） | §7.4/7.5/7.7/§18 标定与并联支路对齐；默认 legacy 不变 |
 
 > 下一次实现完成后，请在此表追加一行，并更新上方受影响章节、能力快照和验证证据。

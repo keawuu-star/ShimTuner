@@ -68,7 +68,8 @@ def _piston_from(p) -> cf.PistonSpec:
         shim_outer_mm=shim_outer,
         bypass_d_mm=getattr(p, "bypass_d_mm", 0.0),
         bypass_n=getattr(p, "bypass_n", 0),
-        bypass_Cd=getattr(p, "bypass_Cd", 0.62))
+        bypass_Cd=getattr(p, "bypass_Cd", 0.62),
+        fixed_orifice_area_mm2=getattr(p, "fixed_orifice_area_mm2", 0.0))
     try:
         spec.validate()
     except ValueError as exc:
@@ -434,6 +435,7 @@ def _spec_from(par, coef) -> cp.IterationSpec:
         relax_step_um=par.relax_step_um, nl=par.nl,
         n_radial=par.n_radial, n_theta=par.n_theta,
         C_d=coef.C_d, C_f=coef.C_f,
+        C_d_rebound=getattr(coef, "C_d_rebound", None),
         window_load=getattr(par, "window_load", False),
         window_contrast=getattr(par, "window_contrast", None),
         sector_reduction=getattr(par, "sector_reduction", True),

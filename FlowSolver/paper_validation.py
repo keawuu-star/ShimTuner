@@ -79,7 +79,8 @@ ABS = {1: dict(D=45.0, rod=20.0, b=8.4), 2: dict(D=40.0, rod=12.4, b=7.0)}
 
 
 def _piston(case: dict, a1: float, deck: float,
-            bypass_d: float = 0.0) -> cf.PistonSpec:
+            bypass_d: float = 0.0,
+            fixed_orifice_area_mm2: float = 0.0) -> cf.PistonSpec:
     ab = ABS[case["absorber"]]
     r_port = 0.5 * (case["r_in"] + case["r_out"])
     n_bypass = 1 if bypass_d > 0 else 0
@@ -88,7 +89,8 @@ def _piston(case: dict, a1: float, deck: float,
         port_width_mm=case["w"], port_radial_mm=case["r_out"] - case["r_in"],
         port_radius_mm=r_port, seat_radius_mm=ab["b"],
         deck_height_mm=deck, shim_outer_mm=a1,
-        bypass_d_mm=bypass_d, bypass_n=n_bypass, bypass_Cd=0.62)
+        bypass_d_mm=bypass_d, bypass_n=n_bypass, bypass_Cd=0.62,
+        fixed_orifice_area_mm2=fixed_orifice_area_mm2)
 
 
 def _layers(case: dict, a1: float) -> list[tuple[float, float, float]]:
@@ -97,22 +99,39 @@ def _layers(case: dict, a1: float) -> list[tuple[float, float, float]]:
 
 
 def _spec(physics: cf.PhysicsModelSpec, n_radial: int,
-          n_theta: int) -> cp.IterationSpec:
+          n_theta: int, C_d: float = 0.7,
+          C_d_rebound: float | None = None) -> cp.IterationSpec:
     return cp.IterationSpec(
         alpha=0.5, tol_um=2.0, max_iter=40, relax_step_um=150.0,
         nl=False, n_radial=n_radial, n_theta=n_theta, grid=240,
-        C_d=0.7, C_f=0.3, sector_reduction=True, kernel="layered2d",
+        C_d=C_d, C_f=0.3, C_d_rebound=C_d_rebound,
+        sector_reduction=True, kernel="layered2d",
         physics=physics)
 
 
-def run(model: str, n_radial: int, n_theta: int, deck: float):
+def _fixed_area(params: dict | None, case_name: str) -> float:
+    if not params:
+        return 0.0
+    case = CASES[case_name]
+    direction = EXP[case_name][1]
+    if direction == "rebound":
+        return float(params.get("A_fixed_reb1_mm2", 0.0))
+    key = f"A_fixed_comp{case['absorber']}_mm2"
+    return float(params.get(key, 0.0))
+
+
+def run(model: str, n_radial: int, n_theta: int, deck: float,
+        params: dict | None = None):
     fluid = cf.FluidSpec(rho=860.0, T_C=20.0, KV40=32.0,
                          KV100=5.5, VI=100.0)
     rows = []
     for name, (area, direction, bypass_d, points) in EXP.items():
         case = CASES[name]
         a1 = max(r for r, _t in case["layers"])
-        piston = _piston(case, a1, deck, bypass_d)
+        case_deck = float(params["deck_mm"]) if params else deck
+        fixed = _fixed_area(params, name)
+        piston = _piston(case, a1, case_deck, bypass_d,
+                         fixed_orifice_area_mm2=fixed)
         if model == "legacy":
             physics = cf.PhysicsModelSpec(flow_area_model="min_normal")
         elif model == "paper":
@@ -132,7 +151,10 @@ def run(model: str, n_radial: int, n_theta: int, deck: float):
             physics = cf.PhysicsModelSpec(
                 load_model="ports", flow_area_model="min_normal",
                 force_model="dp_effective")
-        spec = _spec(physics, n_radial, n_theta)
+        C_d = float(params["C_d_comp"]) if params else 0.7
+        C_d_reb = float(params["C_d_reb"]) if params else None
+        spec = _spec(physics, n_radial, n_theta, C_d=C_d,
+                     C_d_rebound=C_d_reb)
         stack = cp.build_stack(_layers(case, a1), piston, spec)
         w0 = None
         for v, f_exp in points:
@@ -143,7 +165,11 @@ def run(model: str, n_radial: int, n_theta: int, deck: float):
             rows.append(dict(
                 case=name, direction=direction, model=model, v_mps=v,
                 F_exp_N=f_exp, F_model_N=round(float(r.F_damper), 3),
-                A_s_mm2=area, deck_mm=deck, r0_mm=round(float(r.load_start_radius_m) * 1e3, 4)
+                A_s_mm2=area, deck_mm=case_deck,
+                C_d_comp=C_d, C_d_reb=C_d_reb,
+                fixed_orifice_mm2=fixed,
+                calibrated=bool(params),
+                r0_mm=round(float(r.load_start_radius_m) * 1e3, 4)
                 if r.load_start_radius_m else None,
                 A_flow_mm2=round(float(r.A_flow_m2) * 1e6, 4),
                 dp_MPa=round(float(r.dp_total) / 1e6, 5),
@@ -181,20 +207,29 @@ def main():
     ap.add_argument("--n-radial", type=int, default=24)
     ap.add_argument("--n-theta", type=int, default=12)
     ap.add_argument("--deck", type=float, default=0.02)
+    ap.add_argument("--params", default="",
+                    help="calibration.json（含 params）；给出后启用标定参数")
     ap.add_argument("--out", default=str(ROOT / "paper_analysis" / "validation"))
     args = ap.parse_args()
-    rows = run(args.model, args.n_radial, args.n_theta, args.deck)
+    params = None
+    if args.params:
+        raw = json.loads(Path(args.params).read_text(encoding="utf-8"))
+        params = raw.get("params", raw)
+    rows = run(args.model, args.n_radial, args.n_theta, args.deck,
+               params=params)
     outdir = Path(args.out)
     outdir.mkdir(parents=True, exist_ok=True)
-    csv_path = outdir / f"paper_{args.model}.csv"
+    tag = "calibrated" if params else args.model
+    csv_path = outdir / f"paper_{tag}.csv"
     with csv_path.open("w", newline="", encoding="utf-8-sig") as f:
         w = csv.DictWriter(f, fieldnames=list(rows[0]))
         w.writeheader()
         w.writerows(rows)
     metrics = _metrics(rows, args.model)
-    (outdir / f"paper_{args.model}_metrics.json").write_text(
+    (outdir / f"paper_{tag}_metrics.json").write_text(
         json.dumps(metrics, ensure_ascii=False, indent=2), encoding="utf-8")
-    print(json.dumps(dict(model=args.model, overall=metrics["_overall"],
+    print(json.dumps(dict(model=args.model, calibrated=bool(params),
+                          overall=metrics["_overall"],
                           cases={k: v for k, v in metrics.items()
                                  if k != "_overall"}),
                      ensure_ascii=False, indent=2))

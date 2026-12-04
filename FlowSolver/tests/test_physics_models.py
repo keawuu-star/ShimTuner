@@ -179,5 +179,29 @@ class PhysicsModelTests(unittest.TestCase):
             PhysicsModelSpec(load_model="bogus")
 
 
+class CalibrationInterfaceTests(unittest.TestCase):
+    def test_fixed_orifice_adds_to_bypass_area(self):
+        base = cf.PistonSpec(
+            d_piston_mm=45, d_rod_mm=20, n_ports=3,
+            port_width_mm=16.7, port_radial_mm=6, port_radius_mm=15,
+            seat_radius_mm=8.4, deck_height_mm=0.01, shim_outer_mm=19,
+            bypass_d_mm=2.0, bypass_n=1, fixed_orifice_area_mm2=4.0)
+        self.assertAlmostEqual(base.area_needle_m2() * 1e6, math.pi, 6)
+        self.assertAlmostEqual(base.area_bypass_m2() * 1e6, math.pi + 4.0, 6)
+
+    def test_direction_specific_cd(self):
+        spec = cp.IterationSpec(C_d=0.70, C_d_rebound=0.32)
+        self.assertEqual(spec.as_dict()["C_d_rebound"], 0.32)
+        self.assertEqual(cp.IterationSpec(C_d=0.70).C_d_rebound, 0.70)
+
+    def test_calibration_fixed_area_mapping(self):
+        import calibration as cal
+        p = dict(A_fixed_comp1_mm2=4.1, A_fixed_comp2_mm2=0.0,
+                 A_fixed_reb1_mm2=0.0)
+        self.assertEqual(cal._fixed_area("abs1_comp_closed", p), 4.1)
+        self.assertEqual(cal._fixed_area("abs2_comp_open", p), 0.0)
+        self.assertEqual(cal._fixed_area("abs1_reb_open", p), 0.0)
+
+
 if __name__ == "__main__":
     unittest.main()
