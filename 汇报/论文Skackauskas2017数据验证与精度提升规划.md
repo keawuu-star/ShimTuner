@@ -353,3 +353,18 @@ python FlowSolver/paper_validation.py --model paper \
 ```
 
 输出：`paper_analysis/validation/paper_calibrated.csv`、`paper_calibrated_metrics.json`、`calibration.json`。
+
+### 10.6 P1.5/P2 接口与可追溯性
+
+- `calibration.json` 与 `validation.json` 现在包含 `schema_version=calibration-v1`、
+  `calibration_id`（参数+模型+数据集+网格的稳定哈希）、`dataset_id`、训练/留出速度；
+  `validation.json` 同时保存三组 overall 指标与逐工况指标。当前 12×8 的
+  `calibration_id=fb5f1fc1652f4fdf`，训练/留出/全 30 点 MAPE=6.54%/6.40%/6.39%。
+- `/api/analyze`、`/api/iterate` 的 `meta.standard_result` 输出
+  `schema_version=restackor-result-v1`、`model_version`、`input_hash`；
+  请求可带 `calibration_id` 并写入标准结果，便于把某次标定与实验结果绑定。
+- P2 已完成并联支路分项：`needle/fixed/clicker/leak` 四个面积、分项流量进入
+  `FlowResult`/API；默认全为 0，legacy 数值不变。腔室/气室动态压力网络仍未实现，
+  因此 `paper_chambers` 仍只是准静态力口径，不应当作完整 Eq.11。
+- 下一步优先级：p1/p2/p3 三节点压力 + 浮活塞/绝热气体 + 层流泄漏，再校准；
+  在此之前不再增加纯拟合参数。
