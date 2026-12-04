@@ -401,7 +401,8 @@ def iterate_point(v_mps: float, piston, fluid, stack: LayeredStack,
             C_d=C_d, C_f=spec.C_f, force_area_m2=A_force,
             flow_area_model=getattr(spec, "flow_area_model", "min_normal"),
             inner_edge_open=getattr(spec, "inner_edge_open", False),
-            physics=getattr(spec, "physics", None), direction=direction)
+            physics=getattr(spec, "physics", None), direction=direction,
+            valve_type=getattr(spec, "valve_type", "mid"))
         stack.set_pressure(_pressure_fn(res, piston, p_back, spec, direction))
         if spec.nl:
             # vK 非线性：从上一迭代位移场热启动，后续迭代单步载荷即可
@@ -456,7 +457,8 @@ def iterate_point(v_mps: float, piston, fluid, stack: LayeredStack,
         C_d=C_d, C_f=spec.C_f, force_area_m2=A_force,
         flow_area_model=getattr(spec, "flow_area_model", "min_normal"),
         inner_edge_open=getattr(spec, "inner_edge_open", False),
-        physics=getattr(spec, "physics", None), direction=direction)
+        physics=getattr(spec, "physics", None), direction=direction,
+        valve_type=getattr(spec, "valve_type", "mid"))
     for h in hist:
         h.pop("_d_m", None)
         h.pop("_alpha", None)

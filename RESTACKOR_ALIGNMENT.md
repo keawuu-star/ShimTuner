@@ -28,7 +28,7 @@
 | §7.4 | 阀口载荷按弯曲表面、压力中心/泄漏长度 | 部分 | 阀口环形压力面积与射流压力包 | 压力载荷仍主要按参考平面；侧向/向内 spill 几何简化 |
 | §7.5 | 有效流通面积取所有候选截面的最小值 | 部分 | 新增 `effective_flow_area()`：外缘 + 径向侧边取最小；内缘可选；`min_normal` 单测 | 尚无完整周向/侧向/向内 spill 候选取并；圆孔按槽窗近似 |
 | §7.6 | 主阀 + clicker/leak/float 并联液压网络及入口/喉口/出口损失 | 部分 | 主阀 + 常通孔并联；黏性/惯性/射流损失 | clicker、leak jet、float、throat、90° 转弯、出口压力恢复未建模 |
-| §7.7 | 腔室压力与 Fshaft；Fb+Fm 组合 | 部分 | `F_stack_N` / `F_shaft_N` / `C_sec_Ns_m` 已输出；mid/base 单阀力面积正确 | `combined_base_mid=false`；尚无腔室网络求 Fb+Fm |
+| §7.7 | 腔室压力与 Fshaft；Fb+Fm 组合 | 部分 | `F_stack_N` / `F_shaft_N` / `F_mid_N` / `F_base_N` / `C_sec_Ns_m` 已输出；mid/base 单阀力面积正确 | `combined_base_mid=false`；尚无腔室网络求 Fb+Fm |
 | §7.8 | 油液黏度/密度随温度压力修正 | 部分 | ASTM D341/D2270 黏度；40/100℃ 输入 | 密度压力/温度修正、可压缩性未完整建模 |
 | §7.9 | 空化状态：液相分数、压力平衡 | 未实现 | 仅有蒸气压告警 | 无液相分数 Nr、油气状态方程、空化后面积修正 |
 | §8 | 载荷连续化、Fstack 状态表、多初值 | 部分 | 按杆速直接定点迭代 + 热启动；优化按目标点 | 无 Fstack 从零加载的对数扫描表；接触转折初值策略有限 |
@@ -118,4 +118,5 @@ A_eff = min(A_outer, A_side)，其中 A_outer 为外缘弧长×间隙，A_side �
 | 2026-12-04 | `b5c84db` | `validation.json` 标准输出、`calibration_id`/`dataset_id`/schema 版本与网格记录 | 105+22 测试；12×8 训练/留出/全量 6.54/6.40/6.39% | §16/§18 标定清单与验证文件对齐；服务层自动绑定待做 |
 | 2026-12-04 | `da838af` | 请求级 `calibration_id` 透传到 `meta.standard_result`，README/§18 补充 | 106+22 测试；smoke:iterate 193.5 N 不变 | §18 标定版本可追溯性提升；自动套用仍不做 |
 | 2026-12-04 | `889f2fe` | 标准结果 `area_closed`/`area_wide_open` 由 P2 支路面积填充（旧结果仍空） | 107+22 测试 | §10 标准输出字段更完整 |
+| 2026-12-04 | 待提交 | `F_mid_N`/`F_base_N` 按 valve_type 输出，API meta 暴露 | 109+22 测试 | §7.7 Fshaft 分解可调试；腔室耦合仍未做 |
 > 下一次实现完成后，请在此表追加一行，并更新上方受影响章节、能力快照和验证证据。

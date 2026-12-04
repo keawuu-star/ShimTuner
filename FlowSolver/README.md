@@ -289,6 +289,7 @@ area_current, area_wide_open, volume_flow, pressure_compression,
 pressure_rebound, pressure_reservoir, liquid_fraction, converged, iterations`
 以及 `model_version/schema_version/calibration_id/input_hash/mesh_level/cavitating/extrapolated`。
 `area_closed`/`area_wide_open` 在 P2 支路面积可用时分别填“固定支路”与“固定+针阀+clicker”面积；旧结果仍为空。
+`meta.F_mid_N`/`meta.F_base_N` 按 `valve_type` 输出当前阀的贡献（另一个为 0），供 Fshaft 分解调试。
 `input_hash` 是请求 JSON 的稳定短 SHA-256（16 位），`schema_version` 当前为
 `restackor-result-v1`，用于复现和结果追溯。请求可带可选 `calibration_id`
 （analyze/iterate 均支持），会写入 `meta.calibration_id` 与

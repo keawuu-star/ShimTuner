@@ -439,6 +439,8 @@ class FlowResult:
     F_stack_N: float = 0.0           # = F_shim，阀片局部流体力
     F_shaft_N: float = 0.0           # = F_damper，轴向阻尼力
     C_sec_Ns_m: float = 0.0          # F_shaft / v
+    F_mid_N: float = 0.0             # 中阀/活塞阀贡献
+    F_base_N: float = 0.0            # 底阀贡献
     # ---- P0 物理口径（默认 legacy，保持旧结果）----
     physics_model: dict = dc_field(default_factory=dict)
     load_model: str = "legacy_full_land"
@@ -477,7 +479,8 @@ def solve_split(Q_total_m3s: float, piston: PistonSpec, fluid: FluidSpec,
                 flow_area_model: str = "min_normal",
                 inner_edge_open: bool = False,
                 physics: PhysicsModelSpec | None = None,
-                direction: str = "compression") -> FlowResult:
+                direction: str = "compression",
+                valve_type: str = "mid") -> FlowResult:
     """常通孔与主阀并联：总流量按压力自动分配.
 
     给定总流量 Q_total = Q_main + Q_bypass，求分流量与压力场：
@@ -499,7 +502,7 @@ def solve_split(Q_total_m3s: float, piston: PistonSpec, fluid: FluidSpec,
                           force_area_m2=force_area_m2,
                           flow_area_model=flow_area_model,
                           inner_edge_open=inner_edge_open,
-                          physics=physics, direction=direction)
+                          physics=physics, direction=direction, valve_type=valve_type)
         res.Q_total_m3s = Q_total
         res.Q_bypass_m3s = 0.0
         res.A_bypass_m2 = 0.0
@@ -515,7 +518,7 @@ def solve_split(Q_total_m3s: float, piston: PistonSpec, fluid: FluidSpec,
               force_area_m2=force_area_m2,
               flow_area_model=flow_area_model,
               inner_edge_open=inner_edge_open,
-              physics=physics, direction=direction)
+              physics=physics, direction=direction, valve_type=valve_type)
 
     def surplus(Q_main: float) -> float:
         r = solve_point(Q_main, piston, fluid, gap, **kw)
@@ -632,7 +635,8 @@ def solve_point(Q_m3s: float, piston: PistonSpec, fluid: FluidSpec,
                 flow_area_model: str = "min_normal",
                 inner_edge_open: bool = False,
                 physics: PhysicsModelSpec | None = None,
-                direction: str = "compression") -> FlowResult:
+                direction: str = "compression",
+                valve_type: str = "mid") -> FlowResult:
     """给定流量 Q 与间隙场 gap(r)，求压力场与阻尼力.
 
     ``physics`` 为 P0 口径开关；缺省时只用旧 ``flow_area_model``，
@@ -751,6 +755,8 @@ def solve_point(Q_m3s: float, piston: PistonSpec, fluid: FluidSpec,
         flow_area_model=str(fam), flow_section=flow_section,
         flow_area_candidates=flow_candidates, h_flow_m=h_flow,
         F_stack_N=F_shim, F_shaft_N=F_damper,
+        F_mid_N=(F_damper if str(valve_type).lower() == "mid" else 0.0),
+        F_base_N=(F_damper if str(valve_type).lower() == "base" else 0.0),
         C_sec_Ns_m=(F_damper / v if v > 0 else 0.0),
         F_damper=F_damper, F_jet=F_jet, F_shim=F_shim,
         Re=Re, r_m=r, h_m=h_raw, p_pa=p, u_mps=u, warnings=warn,
