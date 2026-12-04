@@ -94,6 +94,6 @@ A_eff = min(A_outer, A_side)，其中 A_outer 为外缘弧长×间隙，A_side �
 | 2026-12-01 | `c4bc326` | codex：v–F 反推、轴对称快路径、后台任务、UI | 75+22 测试、smoke:optimize | §7.1/7.2/7.7 部分推进；逆推能力建立 |
 | 2026-12-01 | `ef333f7` | 最小法向有效面积 outer/side；Fstack/Fshaft 字段；level2-partial 能力 | 75+22 测试、smoke:optimize | §7.5 从“未实现”提升为“部分”；§7.7 部分 |
 | 2026-12-04 | `e55debe` | 可切换物理口径（载荷/流通/力）、API/UI、论文 runner、内径不再误报 | 82+22 测试；smoke single/iterate；论文 30 点 ×2 口径；整圈外缘周向积分 | §7.4/7.5/7.7 对照能力增强；默认行为不变 |
-| 2026-12-04 | 待提交 | 新增 `port_ring` 载荷口径（r_port 等面积环）与 UI/runner 开关 | 83+22 测试；用户 3 窗口 F–v 与论文 6 工况 30 点 ×3 口径 | 载荷形状对照能力；默认仍 legacy，ports 保持推荐 |
+| 2026-12-04 | `fdbe3cf` | 新增 `port_ring` 载荷口径（r_port 等面积环）与 UI/runner 开关 | 83+22 测试；用户 3 窗口 F–v 与论文 6 工况 30 点 ×3 口径 | 载荷形状对照能力；默认仍 legacy，ports 保持推荐 |
 
 > 下一次实现完成后，请在此表追加一行，并更新上方受影响章节、能力快照和验证证据。
