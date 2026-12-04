@@ -277,6 +277,37 @@ tol_um, max_iter, relax_step_um, nl, n_radial, n_theta, window_load, window_cont
 
 默认演示（3 片 18/42、18/36、18/30，v=0.15 m/s；**第 1 片贴活塞，油压作用其底面**）约 10 次迭代收敛，残差 ~1 µm，单点约 0.2 s。
 
+### 物理模型口径（P0，可选）
+
+为把“产品默认模型”和“论文对照模型”分开，迭代/单点请求可显式选择三组口径；
+缺省全部为 `legacy`，数值与 v1.2 完全一致：
+
+| 字段 | 取值 | 说明 |
+| --- | --- | --- |
+| `load_model` | `legacy_full_land`（默认） | 夹持半径→窗口外缘整个环带承受 `p_up`（旧行为） |
+| | `paper_annulus` | 论文等效环 `r0→a1`，`A_s=π(a1²−r0²)`，`r0=sqrt(a1²−A_s/π)` |
+| | `ports` | 仅 N 个实际窗口扇区承压（周向等张角 + 径向窗口带） |
+| `flow_area_model` | `min_normal`（默认）/ `curtain` / `paper_perimeter` | `paper_perimeter` 为论文 `A1=2πa1h(a1)` |
+| `force_model` | `dp_effective`（默认） | `F=Δp·A_force`（旧行为） |
+| | `paper_chambers` | 压缩 `F=Δp·A_p`、回弹 `F=Δp·A_eff`（论文 Eq.11 的稳态近似） |
+| `load_start_radius_mm` / `compression_area_mm2` / `rebound_area_mm2` | 可选 | 显式给 `r0` 或 As；缺省由几何反算 |
+
+`/api/analyze` 放在 `physics{...}`；`/api/iterate` 的同名字段直接放在 `iterate{...}`。
+非 legacy 口径下结果 `meta` 会带 `load_area_mm2`、`F_load_N`、`F_pressure_chambers_N`、
+`F_damper_model`，`F_stack` 不再把 `F_load` 与外缘积分重复相加。阀片内径小于杆径/夹持直径时
+只给 warning（夹持区内悬伸不参与变形），不阻断旧项目。
+
+论文 6 工况 runner：
+
+```bash
+python FlowSolver/paper_validation.py --model paper --out paper_analysis/validation
+python FlowSolver/paper_validation.py --model legacy --out paper_analysis/validation
+```
+
+当前结果（24×12、h_deck=0.02、6 个等效窗口）：`legacy` 整体 MAPE 20.86%，Abs1 压缩闭
+6.93%；`paper` 整体 36.54%，Abs1 压缩闭 14.58%。论文模式只解决了“载荷/流通/力”口径一致性，
+仍缺腔室压力、真实针阀和完整窗口几何，**不应作为默认产品模型**；默认仍为 legacy。
+
 ### 窗口分布载荷（v2，可选）
 
 `iterate.window_load=true` 时，阀片载荷由"环向均布"改为**连续分布函数**（不是阶跃掩膜）：
@@ -430,7 +461,8 @@ POST /api/optimize/{job_id}/cancel    -> 请求在当前候选/目标点边界�
 [`../RESTACKOR_ALIGNMENT.md`](../RESTACKOR_ALIGNMENT.md)（每次实现后更新）。
 
 当前 `MODEL_CAPABILITIES` 标记 `model_level=level2-partial`、`effective_flow_area=true`（最小法向候选截面，
-`flow_area_model=min_normal`）、`crossover=false`、`preload_float=false`、
+`flow_area_model=min_normal`）、`physics_model_switch=true`（legacy/paper/ports，默认 legacy）、
+`paper_validation_runner=true`、`crossover=false`、`preload_float=false`、
 `combined_base_mid=false`。逆推结果只代表当前 Level 2 partial 正向模型内的工程候选，
 不等价于 ReStackor Level 3。
 CLI 目标 CSV 可直接写 `v_mps,F_N` 两列，也可追加 `weight,tolerance_pct`；

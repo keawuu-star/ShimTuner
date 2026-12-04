@@ -54,7 +54,13 @@ class IterationSpec:
                  valve_type: str = "mid",
                  kernel: str = "layered2d",
                  flow_area_model: str = "min_normal",
-                 inner_edge_open: bool = False):
+                 inner_edge_open: bool = False,
+                 physics: cf.PhysicsModelSpec | None = None,
+                 load_model: str | None = None,
+                 force_model: str | None = None,
+                 load_start_radius_mm: float | None = None,
+                 compression_area_mm2: float | None = None,
+                 rebound_area_mm2: float | None = None):
         self.alpha = float(alpha)
         self.tol_um = float(tol_um)
         self.max_iter = int(max_iter)
@@ -85,9 +91,21 @@ class IterationSpec:
                        else "layered2d")
         # 有效流通面积模型：min_normal（文档 §7.5）/ curtain（旧模型）
         fam = str(flow_area_model or "min_normal").lower()
-        self.flow_area_model = (fam if fam in ("min_normal", "curtain")
+        self.flow_area_model = (fam if fam in
+                                ("min_normal", "curtain", "paper_perimeter")
                                 else "min_normal")
         self.inner_edge_open = bool(inner_edge_open)
+        if physics is None:
+            physics = cf.PhysicsModelSpec(
+                load_model=load_model or "legacy_full_land",
+                flow_area_model=self.flow_area_model,
+                force_model=force_model or "dp_effective",
+                load_start_radius_mm=load_start_radius_mm,
+                compression_area_mm2=compression_area_mm2,
+                rebound_area_mm2=rebound_area_mm2)
+        self.physics = physics
+        self.flow_area_model = physics.flow_area_model
+        self.direction = "compression"
 
     def n_theta_eff(self) -> int:
         """分布载荷要分辨射流斑（σ≈w_port/2）：自动把 nθ 抬到 ≥48."""
@@ -106,7 +124,8 @@ class IterationSpec:
                     sector_reduction=self.sector_reduction,
                     nl_tol=self.nl_tol, valve_type=self.valve_type,
                     kernel=self.kernel, flow_area_model=self.flow_area_model,
-                    inner_edge_open=self.inner_edge_open)
+                    inner_edge_open=self.inner_edge_open,
+                    physics_model=self.physics.to_dict())
 
 
 def sector_plan(piston, spec: IterationSpec):
@@ -217,17 +236,33 @@ def _jet_spots(r, theta, piston, p_jet, sigma_c, sigma_r):
     return (p_jet * np.exp(-0.5 * d2)).sum(axis=-1)
 
 
-def _pressure_fn(res_flow, piston, p_back, spec: IterationSpec | None = None):
+def _pressure_fn(res_flow, piston, p_back, spec: IterationSpec | None = None,
+                 direction: str = "compression"):
     """阀片底面载荷 p_load(r,θ)（负号 = 顶开）.
 
-    ring（默认）：轴对称径向分布 p(r)，射流为整圈高斯环；
-    window_load ：基础流场压力 p(r) + 周向**平滑**调制 W(θ)（无阶跃、不删除），
-                 射流改为 N 个**圆形高斯冲击斑**叠加在压力场上。
+    legacy  ：轴对称径向分布 p(r)，射流为整圈高斯环；
+    paper/ports：只在实际承压区域加 p_up，其余用 p(r)（P0 口径）；
+    window_load ：基础流场压力 p(r) + 周向**平滑**调制 W(θ)（仅 legacy）。
     """
     r_port = piston.r_port_m()
     r_curt = piston.r_curtain_m()
     r_out = piston.r_outer_m()
     r_ch, p_ch = res_flow.r_m, res_flow.p_pa
+    phys = getattr(spec, "physics", None) if spec is not None else None
+    load_model = getattr(phys, "load_model", "legacy_full_land")
+    if load_model != "legacy_full_land":
+        def fn_nonlegacy(r_m, theta):
+            r = np.asarray(r_m, dtype=float)
+            th = np.asarray(theta, dtype=float)
+            mask = phys.load_mask(r, th, piston, direction)
+            p_channel = np.interp(r, r_ch, p_ch, left=p_back, right=p_back)
+            base = p_back + np.where(mask > 0.0,
+                                     res_flow.p_up - p_back,
+                                     p_channel - p_back)
+            sigma = max(res_flow.jet_sigma, 1e-12)
+            bump = res_flow.p_jet * np.exp(-((r - r_curt) / sigma) ** 2)
+            return -(base - p_back + bump)
+        return fn_nonlegacy
     win = bool(spec is not None and spec.window_load)
     if win:
         prof, coverage, contrast = window_profile(piston, spec.window_contrast)
@@ -263,7 +298,8 @@ def _stack_w(stack: LayeredStack) -> np.ndarray:
 
 
 def iterate_point(v_mps: float, piston, fluid, stack: LayeredStack,
-                  spec: IterationSpec, w0: np.ndarray | None = None) -> dict:
+                  spec: IterationSpec, w0: np.ndarray | None = None,
+                  direction: str = "compression") -> dict:
     """单点闭环迭代；返回 w / 最终流场 / 历史 / 收敛信息."""
     r_shim = stack.r_nodes
     w = np.zeros_like(r_shim) if w0 is None else np.asarray(w0).copy()
@@ -286,8 +322,9 @@ def iterate_point(v_mps: float, piston, fluid, stack: LayeredStack,
             Q, piston, fluid, gap, n_grid=spec.grid,
             C_d=spec.C_d, C_f=spec.C_f, force_area_m2=A_force,
             flow_area_model=getattr(spec, "flow_area_model", "min_normal"),
-            inner_edge_open=getattr(spec, "inner_edge_open", False))
-        stack.set_pressure(_pressure_fn(res, piston, p_back, spec))
+            inner_edge_open=getattr(spec, "inner_edge_open", False),
+            physics=getattr(spec, "physics", None), direction=direction)
+        stack.set_pressure(_pressure_fn(res, piston, p_back, spec, direction))
         if spec.nl:
             # vK 非线性：从上一迭代位移场热启动，后续迭代单步载荷即可
             u0 = getattr(stack, "u", None) if it > 1 else None
@@ -331,7 +368,8 @@ def iterate_point(v_mps: float, piston, fluid, stack: LayeredStack,
         Q, piston, fluid, gap, n_grid=spec.grid,
         C_d=spec.C_d, C_f=spec.C_f, force_area_m2=A_force,
         flow_area_model=getattr(spec, "flow_area_model", "min_normal"),
-        inner_edge_open=getattr(spec, "inner_edge_open", False))
+        inner_edge_open=getattr(spec, "inner_edge_open", False),
+        physics=getattr(spec, "physics", None), direction=direction)
     for h in hist:
         h.pop("_d_m", None)
         h.pop("_alpha", None)
@@ -354,7 +392,8 @@ def fv_curve(velocities, piston, fluid, layers_mm, spec: IterationSpec,
     w = np.zeros_like(stack.r_nodes)
     points = []
     for v in velocities:
-        pt = iterate_point(v, piston, fluid, stack, spec, w0=w)
+        pt = iterate_point(v, piston, fluid, stack, spec, w0=w,
+                           direction=direction)
         w = pt["w"]                      # 热启动
         fin = pt["res"]
         points.append(dict(

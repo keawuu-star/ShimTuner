@@ -70,6 +70,21 @@ class OperatingInput(BaseModel):
     v_point_mps: float | None = Field(default=None, ge=0, le=20)
 
 
+class PhysicsInput(BaseModel):
+    """P0 阀片物理口径（默认 legacy，保持旧结果）。"""
+
+    model_config = ConfigDict(extra="forbid")
+
+    load_model: Literal["legacy_full_land", "paper_annulus",
+                        "ports"] = "legacy_full_land"
+    flow_area_model: Literal["min_normal", "curtain",
+                             "paper_perimeter"] = "min_normal"
+    force_model: Literal["dp_effective", "paper_chambers"] = "dp_effective"
+    load_start_radius_mm: float | None = Field(default=None, gt=0, le=1000)
+    compression_area_mm2: float | None = Field(default=None, gt=0, le=1e6)
+    rebound_area_mm2: float | None = Field(default=None, gt=0, le=1e6)
+
+
 class AnalyzeRequest(BaseModel):
     model_config = ConfigDict(extra="forbid", populate_by_name=True)
 
@@ -79,6 +94,7 @@ class AnalyzeRequest(BaseModel):
     coefficients: CoefficientInput = CoefficientInput()
     operating: OperatingInput = OperatingInput()
     grid_points: int = Field(default=400, ge=50, le=4000)
+    physics: PhysicsInput = PhysicsInput()
 
 
 class LayerInput(BaseModel):
@@ -112,9 +128,17 @@ class IterateParams(BaseModel):
     sector_reduction: bool = True
     # vK Newton 内层相对容差（默认 1e-6；1e-4 可提速约 25%）
     nl_tol: float = Field(default=1e-6, gt=0, le=1e-1)
-    # 有效流通面积模型：min_normal（文档 §7.5 候选截面最小值）/ curtain（旧帘幕）
-    flow_area_model: Literal["min_normal", "curtain"] = "min_normal"
+    # 有效流通面积模型：min_normal / curtain（旧帘幕）/ paper_perimeter（整圈外缘）
+    flow_area_model: Literal["min_normal", "curtain",
+                             "paper_perimeter"] = "min_normal"
     inner_edge_open: bool = False
+    # P0 口径：默认 legacy 保持旧结果；paper/ports 用于对照与论文验证
+    load_model: Literal["legacy_full_land", "paper_annulus",
+                        "ports"] = "legacy_full_land"
+    force_model: Literal["dp_effective", "paper_chambers"] = "dp_effective"
+    load_start_radius_mm: float | None = Field(default=None, gt=0, le=1000)
+    compression_area_mm2: float | None = Field(default=None, gt=0, le=1e6)
+    rebound_area_mm2: float | None = Field(default=None, gt=0, le=1e6)
 
 
 class IterateRequest(BaseModel):

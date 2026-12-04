@@ -99,6 +99,12 @@ python -m unittest discover -s tests -v # 后端回归 15 项
   示例双分支（压缩 3 片 / 回弹 2 片薄堆叠）v≤0.25 m/s：压缩 212 N、回弹 176 N。
 * 油液黏度：支持工作温度 T + KV40/KV100/VI（ASTM D341 外推 ν(T)、ASTM D2270 校验 VI）；
   未启用时仍用手动 cSt，后端/桌面端/CLI 均已接入。
+* **阀片物理口径（P0，可选）**：FlowSolver 新增 `load_model`（legacy 全环带 / paper 等效环 /
+  ports 窗口扇区）、`flow_area_model`（min_normal / curtain / paper 整圈外缘）、
+  `force_model`（Δp·A_force / 论文有效面积），默认全部 legacy 保持旧结果；
+  `paper_validation.py` 提供论文 6 工况 30 点外部验证。详见
+  [`FlowSolver/README.md`](FlowSolver/README.md) 与
+  [`汇报/活塞3窗口物理核验.md`](汇报/活塞3窗口物理核验.md)。
 * 窗口分布载荷（可选，v2）：`iterate.window_load`（后端/桌面端复选框/CLI
   `--window-load`）用平滑周向调制 W(θ)=1+c·cos(Nθ) + N 个高斯射流冲击斑叠加，
   窗间压力与射流均保留（无阶跃、不删除）；nθ 自动 ≥48，并自动做**扇区降维**

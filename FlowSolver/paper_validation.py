@@ -1,0 +1,194 @@
+# -*- coding: utf-8 -*-
+"""Skackauskas et al. (2017) 外部验证 runner（P0）.
+
+用法：
+  python paper_validation.py --model paper
+  python paper_validation.py --model legacy --out paper_analysis/validation
+
+数据来源：论文 Table 1/2、Fig.6/7 数字化值（`paper_analysis/validation/
+validation_table.csv` 中的实验列）；不参与任何内部优化目标。
+"""
+from __future__ import annotations
+
+import argparse
+import csv
+import json
+import math
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT / "FlowSolver"))
+sys.path.append(str(ROOT / "DeflectionSolver"))
+
+import channel_flow as cf  # noqa: E402
+import coupling as cp  # noqa: E402
+
+# 实验点：论文 Fig.6/7 与正文（与 validation_table.csv 一致）
+EXP = {
+    "abs1_comp_closed": (325.5, "compression", 0.0,
+                         [(0.05, 300), (0.10, 400), (0.20, 550),
+                          (0.30, 700), (0.40, 860)]),
+    "abs1_comp_open": (325.5, "compression", 2.0,
+                       [(0.05, 128), (0.10, 220), (0.20, 400),
+                        (0.30, 550), (0.40, 710)]),
+    "abs1_reb_closed": (102.4, "rebound", 0.0,
+                        [(0.05, 650), (0.10, 1000), (0.20, 1800),
+                         (0.30, 2500), (0.40, 2890)]),
+    "abs1_reb_open": (102.4, "rebound", 2.0,
+                      [(0.05, 300), (0.10, 600), (0.20, 1200),
+                       (0.30, 1700), (0.40, 2050)]),
+    "abs2_comp_open": (237.2, "compression", 2.0,
+                       [(0.05, 253), (0.10, 335), (0.20, 534),
+                        (0.30, 696), (0.40, 830)]),
+    "abs2_reb_open": (72.8, "rebound", 2.0,
+                      [(0.05, 455), (0.10, 780), (0.20, 1303),
+                       (0.30, 1798), (0.40, 2360)]),
+}
+
+# 论文 Table 1/2 + Fig.8/9 的等效窗口（报告第 3.3 节）
+CASES = {
+    "abs1_comp_closed": dict(absorber=1, n=6, r_in=12.0, r_out=18.65,
+                             w=8.1, layers=[(19.0, 0.30)] * 5
+                             + [(15.0, 0.30), (13.0, 0.30)]),
+    "abs1_comp_open": dict(absorber=1, n=6, r_in=12.0, r_out=18.65,
+                           w=8.1, layers=[(19.0, 0.30)] * 5
+                           + [(15.0, 0.30), (13.0, 0.30)]),
+    "abs1_reb_closed": dict(absorber=1, n=6, r_in=11.0, r_out=16.95,
+                            w=2.84, layers=[(17.0, 0.30)] * 3
+                            + [(15.0, 0.30), (12.5, 0.30)]),
+    "abs1_reb_open": dict(absorber=1, n=6, r_in=11.0, r_out=16.95,
+                          w=2.84, layers=[(17.0, 0.30)] * 3
+                          + [(15.0, 0.30), (12.5, 0.30)]),
+    "abs2_comp_open": dict(absorber=2, n=6, r_in=10.5, r_out=16.45,
+                           w=6.59, layers=[(17.0, 0.30), (15.0, 0.30),
+                                           (12.5, 0.30), (11.0, 0.30),
+                                           (9.0, 0.30), (7.5, 0.30),
+                                           (7.5, 0.30)]),
+    "abs2_reb_open": dict(absorber=2, n=6, r_in=9.5, r_out=14.75,
+                          w=2.29, layers=[(15.0, 0.30), (15.0, 0.30),
+                                          (13.75, 0.30), (11.0, 0.30),
+                                          (9.0, 0.30), (8.5, 0.30),
+                                          (8.5, 0.30)]),
+}
+
+ABS = {1: dict(D=45.0, rod=20.0, b=8.4), 2: dict(D=40.0, rod=12.4, b=7.0)}
+
+
+def _piston(case: dict, a1: float, deck: float,
+            bypass_d: float = 0.0) -> cf.PistonSpec:
+    ab = ABS[case["absorber"]]
+    r_port = 0.5 * (case["r_in"] + case["r_out"])
+    n_bypass = 1 if bypass_d > 0 else 0
+    return cf.PistonSpec(
+        d_piston_mm=ab["D"], d_rod_mm=ab["rod"], n_ports=case["n"],
+        port_width_mm=case["w"], port_radial_mm=case["r_out"] - case["r_in"],
+        port_radius_mm=r_port, seat_radius_mm=ab["b"],
+        deck_height_mm=deck, shim_outer_mm=a1,
+        bypass_d_mm=bypass_d, bypass_n=n_bypass, bypass_Cd=0.62)
+
+
+def _layers(case: dict, a1: float) -> list[tuple[float, float, float]]:
+    b = ABS[case["absorber"]]["b"]
+    return [(2.0 * b, 2.0 * a1, t) for (a1, t) in case["layers"]]
+
+
+def _spec(physics: cf.PhysicsModelSpec, n_radial: int,
+          n_theta: int) -> cp.IterationSpec:
+    return cp.IterationSpec(
+        alpha=0.5, tol_um=2.0, max_iter=40, relax_step_um=150.0,
+        nl=False, n_radial=n_radial, n_theta=n_theta, grid=240,
+        C_d=0.7, C_f=0.3, sector_reduction=True, kernel="layered2d",
+        physics=physics)
+
+
+def run(model: str, n_radial: int, n_theta: int, deck: float):
+    fluid = cf.FluidSpec(rho=860.0, T_C=20.0, KV40=32.0,
+                         KV100=5.5, VI=100.0)
+    rows = []
+    for name, (area, direction, bypass_d, points) in EXP.items():
+        case = CASES[name]
+        a1 = max(r for r, _t in case["layers"])
+        piston = _piston(case, a1, deck, bypass_d)
+        if model == "legacy":
+            physics = cf.PhysicsModelSpec(flow_area_model="min_normal")
+        elif model == "paper":
+            physics = cf.PhysicsModelSpec(
+                load_model="paper_annulus", flow_area_model="paper_perimeter",
+                force_model="paper_chambers", compression_area_mm2=area,
+                rebound_area_mm2=area)
+        else:
+            physics = cf.PhysicsModelSpec(
+                load_model="ports", flow_area_model="min_normal",
+                force_model="dp_effective")
+        spec = _spec(physics, n_radial, n_theta)
+        stack = cp.build_stack(_layers(case, a1), piston, spec)
+        w0 = None
+        for v, f_exp in points:
+            pt = cp.iterate_point(v, piston, fluid, stack, spec, w0=w0,
+                                  direction=direction)
+            w0 = pt["w"]
+            r = pt["res"]
+            rows.append(dict(
+                case=name, direction=direction, model=model, v_mps=v,
+                F_exp_N=f_exp, F_model_N=round(float(r.F_damper), 3),
+                A_s_mm2=area, deck_mm=deck, r0_mm=round(float(r.load_start_radius_m) * 1e3, 4)
+                if r.load_start_radius_m else None,
+                A_flow_mm2=round(float(r.A_flow_m2) * 1e6, 4),
+                dp_MPa=round(float(r.dp_total) / 1e6, 5),
+                h_port_um=round(float(r.h_port) * 1e6, 3),
+                F_load_N=round(float(r.F_load_N), 2),
+                iterations=pt["iterations"], converged=bool(pt["converged"])))
+    return rows
+
+
+def _metrics(rows, model):
+    out = {}
+    for name in EXP:
+        sub = [r for r in rows if r["case"] == name and r["model"] == model]
+        err = [(r["F_model_N"] - r["F_exp_N"]) / r["F_exp_N"] * 100
+               for r in sub]
+        out[name] = dict(
+            MAPE=round(sum(abs(e) for e in err) / len(err), 2),
+            peak_err_pct=round(err[-1], 2),
+            low_err_pct=round(err[0], 2),
+            points=len(sub))
+    all_err = [(r["F_model_N"] - r["F_exp_N"]) / r["F_exp_N"] * 100
+               for r in rows if r["model"] == model]
+    out["_overall"] = dict(
+        MAPE=round(sum(abs(e) for e in all_err) / len(all_err), 2),
+        RMSE_N=round(math.sqrt(sum((r["F_model_N"] - r["F_exp_N"]) ** 2
+                                   for r in rows if r["model"] == model)
+                               / len(all_err)), 2))
+    return out
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--model", choices=["legacy", "paper", "ports"],
+                    default="paper")
+    ap.add_argument("--n-radial", type=int, default=24)
+    ap.add_argument("--n-theta", type=int, default=12)
+    ap.add_argument("--deck", type=float, default=0.02)
+    ap.add_argument("--out", default=str(ROOT / "paper_analysis" / "validation"))
+    args = ap.parse_args()
+    rows = run(args.model, args.n_radial, args.n_theta, args.deck)
+    outdir = Path(args.out)
+    outdir.mkdir(parents=True, exist_ok=True)
+    csv_path = outdir / f"paper_{args.model}.csv"
+    with csv_path.open("w", newline="", encoding="utf-8-sig") as f:
+        w = csv.DictWriter(f, fieldnames=list(rows[0]))
+        w.writeheader()
+        w.writerows(rows)
+    metrics = _metrics(rows, args.model)
+    (outdir / f"paper_{args.model}_metrics.json").write_text(
+        json.dumps(metrics, ensure_ascii=False, indent=2), encoding="utf-8")
+    print(json.dumps(dict(model=args.model, overall=metrics["_overall"],
+                          cases={k: v for k, v in metrics.items()
+                                 if k != "_overall"}),
+                     ensure_ascii=False, indent=2))
+    print("written", csv_path)
+
+
+if __name__ == "__main__":
+    main()

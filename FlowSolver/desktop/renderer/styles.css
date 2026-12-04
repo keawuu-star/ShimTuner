@@ -292,6 +292,23 @@ button, input, select { font-family: inherit; color: inherit; }
   outline: none;
 }
 .unit-input em { color: var(--faint); font-style: normal; font-size: 9.5px; }
+.physics-grid { margin-top: 8px; }
+.physics-grid select {
+  width: 100%;
+  min-width: 0;
+  padding: 6px 7px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: #080f1c;
+  color: var(--text);
+  font-size: 11.5px;
+}
+.physics-grid select:focus {
+  outline: none;
+  border-color: rgba(34, 211, 238, 0.55);
+  box-shadow: 0 0 0 2px rgba(34, 211, 238, 0.1);
+}
+.physics-hint { margin-top: 4px; }
 
 .solver-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; }
 .solver-grid .solver-btn[data-mode="optimize"] {

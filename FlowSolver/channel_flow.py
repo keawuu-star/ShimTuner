@@ -45,12 +45,15 @@ from typing import Sequence
 
 import numpy as np
 
+from physics_models import PhysicsModelSpec
+
 # NumPy ≥2.0 把 trapz 改名为 trapezoid, 且旧名已移除
 _trapz = np.trapezoid if hasattr(np, "trapezoid") else np.trapz  # noqa: B010
 
 __all__ = ["PistonSpec", "FluidSpec", "PowerLawGap", "ArrayGap",
-           "FlowResult", "solve_point", "solve_split", "solve_curve",
-           "rod_flows", "DEMO_PISTON", "DEMO_FLUID", "demo_piston"]
+           "FlowResult", "PhysicsModelSpec", "solve_point", "solve_split",
+           "solve_curve", "rod_flows", "DEMO_PISTON", "DEMO_FLUID",
+           "demo_piston"]
 
 
 # ============================================================
@@ -405,6 +408,15 @@ class FlowResult:
     F_stack_N: float = 0.0           # = F_shim，阀片局部流体力
     F_shaft_N: float = 0.0           # = F_damper，轴向阻尼力
     C_sec_Ns_m: float = 0.0          # F_shaft / v
+    # ---- P0 物理口径（默认 legacy，保持旧结果）----
+    physics_model: dict = dc_field(default_factory=dict)
+    load_model: str = "legacy_full_land"
+    load_area_m2: float = 0.0        # 实际承压面积（不是全环带）
+    load_start_radius_m: float = 0.0  # paper 模式的 r0
+    F_load_N: float = 0.0            # p_up × 承压面积
+    force_model: str = "dp_effective"
+    F_pressure_chambers_N: float = 0.0
+    F_damper_model: float = 0.0      # 当前 force_model 下的 F_damper
 
     def summary(self) -> str:
         s = (f"Q = {self.Q_m3s*1e3:.4f} L/s | v = {self.v_mps:.3f} m/s | "
@@ -429,7 +441,9 @@ def solve_split(Q_total_m3s: float, piston: PistonSpec, fluid: FluidSpec,
                 C_f: float = 0.30, h_min_m: float = 1e-6,
                 force_area_m2: float | None = None,
                 flow_area_model: str = "min_normal",
-                inner_edge_open: bool = False) -> FlowResult:
+                inner_edge_open: bool = False,
+                physics: PhysicsModelSpec | None = None,
+                direction: str = "compression") -> FlowResult:
     """常通孔与主阀并联：总流量按压力自动分配.
 
     给定总流量 Q_total = Q_main + Q_bypass，求分流量与压力场：
@@ -450,7 +464,8 @@ def solve_split(Q_total_m3s: float, piston: PistonSpec, fluid: FluidSpec,
                           C_d=C_d, C_f=C_f, h_min_m=h_min_m,
                           force_area_m2=force_area_m2,
                           flow_area_model=flow_area_model,
-                          inner_edge_open=inner_edge_open)
+                          inner_edge_open=inner_edge_open,
+                          physics=physics, direction=direction)
         res.Q_total_m3s = Q_total
         res.Q_bypass_m3s = 0.0
         res.A_bypass_m2 = 0.0
@@ -461,7 +476,8 @@ def solve_split(Q_total_m3s: float, piston: PistonSpec, fluid: FluidSpec,
     kw = dict(n_grid=n_grid, C_d=C_d, C_f=C_f, h_min_m=h_min_m,
               force_area_m2=force_area_m2,
               flow_area_model=flow_area_model,
-              inner_edge_open=inner_edge_open)
+              inner_edge_open=inner_edge_open,
+              physics=physics, direction=direction)
 
     def surplus(Q_main: float) -> float:
         r = solve_point(Q_main, piston, fluid, gap, **kw)
@@ -524,8 +540,9 @@ def effective_flow_area(piston: PistonSpec, gap, *,
     ``model="curtain"`` 保留旧的外缘帘幕模型，便于 A/B 对照。
     """
     model = str(model or "min_normal").lower()
-    if model not in ("min_normal", "curtain"):
-        raise ValueError("flow_area_model 必须是 min_normal 或 curtain")
+    if model not in ("min_normal", "curtain", "paper_perimeter"):
+        raise ValueError("flow_area_model 必须是 min_normal、curtain "
+                         "或 paper_perimeter")
     n = max(1, int(piston.n_ports))
     r_in = piston.r_inner_m()
     r_out = piston.r_curtain_m()
@@ -540,10 +557,16 @@ def effective_flow_area(piston: PistonSpec, gap, *,
     A_outer = n * w_out * h_out
     A_side = 2.0 * n * float(_trapz(hs, rs))
     A_inner = n * w_in * h_in
+    # 论文 Eq.17：A1 = 2π·a1·y1，a1 为阀片外半径，y1 为外缘抬升
+    r_shim_out = piston.r_outer_m()
+    h_shim_out = max(float(np.asarray(gap(np.array([r_shim_out]))).ravel()[0]), 0.0)
+    A_paper = 2.0 * math.pi * r_shim_out * h_shim_out
     candidates = {"outer": float(A_outer), "side": float(A_side),
-                  "inner": float(A_inner)}
+                  "inner": float(A_inner), "paper_perimeter": float(A_paper)}
     if model == "curtain":
         return max(A_outer, 1e-12), "outer", candidates, h_out
+    if model == "paper_perimeter":
+        return max(A_paper, 1e-12), "paper_perimeter", candidates, h_shim_out
     pool = [("outer", A_outer, h_out),
             ("side", A_side, float(np.min(hs)) if hs.size else h_out)]
     if inner_edge_open:
@@ -557,12 +580,21 @@ def solve_point(Q_m3s: float, piston: PistonSpec, fluid: FluidSpec,
                 C_f: float = 0.30, h_min_m: float = 1e-6,
                 force_area_m2: float | None = None,
                 flow_area_model: str = "min_normal",
-                inner_edge_open: bool = False) -> FlowResult:
-    """给定流量 Q 与间隙场 gap(r)，求压力场与阻尼力."""
+                inner_edge_open: bool = False,
+                physics: PhysicsModelSpec | None = None,
+                direction: str = "compression") -> FlowResult:
+    """给定流量 Q 与间隙场 gap(r)，求压力场与阻尼力.
+
+    ``physics`` 为 P0 口径开关；缺省时只用旧 ``flow_area_model``，
+    结果与 v1.2 完全一致。
+    """
     piston.validate()
     fluid.validate()
     if Q_m3s < 0:
         raise ValueError("Q 必须 ≥ 0")
+    phys = (physics if physics is not None
+            else PhysicsModelSpec(flow_area_model=flow_area_model))
+    fam = phys.flow_area_model if physics is not None else flow_area_model
 
     r_port = piston.r_port_m()          # 窗口中心（用于标签/角向）
     r_curt = piston.r_curtain_m()       # 节流帘幕半径 = 窗口外缘
@@ -603,8 +635,7 @@ def solve_point(Q_m3s: float, piston: PistonSpec, fluid: FluidSpec,
     h_port = float(gap(np.array([r_curt]))[0])
     A_curtain = max(piston.n_ports * w_curt * max(h_port, 0.0), 1e-12)
     A_th, flow_section, flow_candidates, h_flow = effective_flow_area(
-        piston, gap, model=flow_area_model,
-        inner_edge_open=inner_edge_open)
+        piston, gap, model=fam, inner_edge_open=inner_edge_open)
     dp_curtain = fluid.rho * Q_m3s ** 2 / (2.0 * C_d ** 2 * A_th ** 2)
     v_port = Q_m3s / A_th
     p_jet = 0.5 * fluid.rho * v_port ** 2
@@ -614,15 +645,28 @@ def solve_point(Q_m3s: float, piston: PistonSpec, fluid: FluidSpec,
     dp_total = p_up - p_back
 
     # ---- 力 ----
-    # 阀片底面压力 (相对背压): 落座半径→窗口外缘为上游压力, 其后为 p(r)
-    n_land = max(int(round(n_grid * (r_curt - r_seat) / (r_out - r_seat))), 2)
-    r_land = np.linspace(r_seat, r_curt, n_land)
-    F_land = float(_trapz((p_up - p_back) * 2.0 * math.pi * r_land, r_land))
+    # 阀片承压面积：legacy 为整个环带，paper 为等效环，ports 为窗口扇形。
+    load_area = phys.area_mm2(piston, direction) * 1e-6
+    r_load_start = phys.r0_m(piston, direction)
+    F_load = (p_up - p_back) * load_area
     F_channel = float(_trapz((p - p_back) * 2.0 * math.pi * r, r))
     F_jet = C_f * fluid.rho * Q_m3s ** 2 / A_th
 
-    F_shim = F_land + F_channel + F_jet
-    F_damper = dp_total * A_force
+    if phys.load_model == "legacy_full_land":
+        # 旧口径：内侧环带 F_load + 外缘流道压力 F_channel。
+        F_shim = F_load + F_channel + F_jet
+    else:
+        # 新口径：F_load 已经覆盖该口径的全部承压区域，避免与
+        # 外缘积分重复计数；F_channel 仅保留为诊断量。
+        F_shim = F_load + F_jet
+    A_p = piston.area_piston_m2()
+    F_pressure_chambers = (p_up - p_back) * (
+        A_p if str(direction).lower() != "rebound"
+        else piston.area_effective_m2())
+    if phys.force_model == "paper_chambers":
+        F_damper = F_pressure_chambers
+    else:
+        F_damper = dp_total * A_force
 
     # ---- 诊断 ----
     Re = float(fluid.rho * u[0] * h[0] / mu) if mu > 0 else 0.0
@@ -639,6 +683,7 @@ def solve_point(Q_m3s: float, piston: PistonSpec, fluid: FluidSpec,
         warn.append("局部压力低于蒸气压：可能空化（v1 未建空化模型）")
     if dp_total < 0:
         warn.append("总压降为负：惯性恢复过强，检查挠度场/流量")
+    warn.extend(phys.warnings())
 
     return FlowResult(
         Q_m3s=Q_m3s, v_mps=v, p_back=p_back, p_up=p_up, dp_total=dp_total,
@@ -647,12 +692,17 @@ def solve_point(Q_m3s: float, piston: PistonSpec, fluid: FluidSpec,
         jet_sigma=jet_sigma, r_curtain_m=r_curt, w_curtain_m=w_curt,
         force_area_m2=A_force,
         A_curtain_m2=A_curtain, A_flow_m2=A_th,
-        flow_area_model=str(flow_area_model), flow_section=flow_section,
+        flow_area_model=str(fam), flow_section=flow_section,
         flow_area_candidates=flow_candidates, h_flow_m=h_flow,
         F_stack_N=F_shim, F_shaft_N=F_damper,
         C_sec_Ns_m=(F_damper / v if v > 0 else 0.0),
         F_damper=F_damper, F_jet=F_jet, F_shim=F_shim,
-        Re=Re, r_m=r, h_m=h_raw, p_pa=p, u_mps=u, warnings=warn)
+        Re=Re, r_m=r, h_m=h_raw, p_pa=p, u_mps=u, warnings=warn,
+        physics_model=phys.to_dict(), load_model=phys.load_model,
+        load_area_m2=load_area, load_start_radius_m=r_load_start,
+        F_load_N=F_load, force_model=phys.force_model,
+        F_pressure_chambers_N=F_pressure_chambers,
+        F_damper_model=F_damper)
 
 
 def solve_curve(velocities_mps: Sequence[float], piston: PistonSpec,

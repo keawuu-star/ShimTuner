@@ -151,6 +151,18 @@ async function loadConfig() {
   state.config = await res.json();
 }
 
+function applyPhysicsFields(obj) {
+  if (!obj) return;
+  if (obj.load_model) $('itLoadModel').value = obj.load_model;
+  if (obj.flow_area_model) $('itFlowModel').value = obj.flow_area_model;
+  if (obj.force_model) $('itForceModel').value = obj.force_model;
+  for (const [id, key] of [['itCompArea', 'compression_area_mm2'],
+    ['itLoadR0', 'load_start_radius_mm'], ['itRebArea', 'rebound_area_mm2']]) {
+    const val = obj[key];
+    $(id).value = val === undefined || val === null ? '' : val;
+  }
+}
+
 function applyDefaults() {
   const cfg = state.config?.preset || {};
   const p = cfg.piston || {};
@@ -199,6 +211,12 @@ function applyDefaults() {
   $('itNt').value = it.n_theta ?? 12;
   $('itNl').checked = Boolean(it.nl);
   $('secLoad').checked = Boolean(it.window_load || it.sector_load);
+  $('itLoadModel').value = it.load_model || 'legacy_full_land';
+  $('itFlowModel').value = it.flow_area_model || 'min_normal';
+  $('itForceModel').value = it.force_model || 'dp_effective';
+  $('itCompArea').value = it.compression_area_mm2 ?? '';
+  $('itLoadR0').value = it.load_start_radius_mm ?? '';
+  $('itRebArea').value = it.rebound_area_mm2 ?? '';
 
   const cv = cfg.curve || {};
   $('cvMin').value = cv.v_min_mps ?? 0.02;
@@ -361,6 +379,12 @@ function setMode(mode, doRun = true) {
 /* ------------------------------------------------------------------ */
 function num(id) { return Number($(id).value); }
 
+function optNum(id) {
+  const el = $(id);
+  if (!el || el.value.trim() === '') return null;
+  return Number(el.value);
+}
+
 function pistonInput() {
   return {
     d_piston_mm: num('pD'),
@@ -418,6 +442,12 @@ function iterationInput() {
     n_radial: Math.round(num('itNr')),
     n_theta: Math.round(num('itNt')),
     window_load: $('secLoad').checked,
+    load_model: $('itLoadModel').value,
+    flow_area_model: $('itFlowModel').value,
+    force_model: $('itForceModel').value,
+    compression_area_mm2: optNum('itCompArea'),
+    load_start_radius_mm: optNum('itLoadR0'),
+    rebound_area_mm2: optNum('itRebArea'),
   };
 }
 
@@ -1671,6 +1701,7 @@ function applyCase(input) {
     if (it.nl !== undefined) $('itNl').checked = Boolean(it.nl);
     if (it.window_load !== undefined || it.sector_load !== undefined)
       $('secLoad').checked = Boolean(it.window_load || it.sector_load);
+    applyPhysicsFields(it);
   }
   if (input.curve) {
     const cv = input.curve;
@@ -1684,6 +1715,7 @@ function applyCase(input) {
     if (cv.nl !== undefined) $('itNl').checked = Boolean(cv.nl);
     if (cv.window_load !== undefined || cv.sector_load !== undefined)
       $('secLoad').checked = Boolean(cv.window_load || cv.sector_load);
+    applyPhysicsFields(cv);
   }
   if (input.target && input.catalog) {
     const target = input.target;

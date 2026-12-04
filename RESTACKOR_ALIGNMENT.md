@@ -45,9 +45,13 @@
 ## 当前模型能力快照
 
 ```text
-model_version      = flow-fsi-v1.2
+model_version      = flow-fsi-v1.3
 model_level        = level2-partial
 effective_flow_area= true（min_normal：outer + side；inner 可选）
+physics_model_switch = true（legacy_full_land / paper_annulus / ports；
+                        min_normal / curtain / paper_perimeter；
+                        dp_effective / paper_chambers；默认 legacy）
+paper_validation_runner = true（Abs1/Abs2 共 6 工况 30 点）
 crossover          = false
 preload_float      = false
 combined_base_mid  = false
@@ -59,12 +63,17 @@ axisymmetric_fast_kernel = true
 A_eff = min(A_outer, A_side)，其中 A_outer 为外缘弧长×间隙，A_side 为两个径向侧边沿径向积分；
 内缘候选仅在 `inner_edge_open=True` 时参与。
 
+`paper_annulus` / `paper_perimeter` / `paper_chambers` 是论文对照口径，不是新的默认产品模型：
+它们只让“载荷区、流通面积、力输出”三者可显式对齐，仍缺腔室网络、真实针阀和完整窗口几何。
+
 ## 最近验证证据
 
-- FlowSolver：75 项测试通过；
+- FlowSolver：82 项测试通过（新增 7 项物理口径测试）；
 - DeflectionSolver：22 项测试通过；
-- `channel_flow.py` 自检通过；
+- `channel_flow.py` 自检通过；Electron `--smoke-test` / `--smoke-iterate` 通过；
 - `npm run smoke:optimize` 通过：归一化 RMSE 1.82%，带外 0/6；
+- `paper_validation.py --model legacy`：30 点整体 MAPE 20.86%，Abs1 压缩闭 6.93%；
+- `paper_validation.py --model paper`：30 点整体 MAPE 36.54%，Abs1 压缩闭 14.58%；
 - 当前演示工况生效截面为 `side`：A_flow≈7.32 mm²；
 - 轴对称快路径 vs 2D 16×12 最大力差 ≤0.65%，标定系数 vK 1.0730。
 
@@ -83,5 +92,6 @@ A_eff = min(A_outer, A_side)，其中 A_outer 为外缘弧长×间隙，A_side �
 | 2026-12-01 | `948d0d1` | 纳入 ReStackor 建模标准文档 | — | 建立跟踪基线 |
 | 2026-12-01 | `c4bc326` | codex：v–F 反推、轴对称快路径、后台任务、UI | 75+22 测试、smoke:optimize | §7.1/7.2/7.7 部分推进；逆推能力建立 |
 | 2026-12-01 | `ef333f7` | 最小法向有效面积 outer/side；Fstack/Fshaft 字段；level2-partial 能力 | 75+22 测试、smoke:optimize | §7.5 从“未实现”提升为“部分”；§7.7 部分 |
+| 2026-12-04 | 待提交 | 可切换物理口径（载荷/流通/力）、API/UI、论文 runner、内径警告 | 82+22 测试；smoke single/iterate；论文 30 点 ×2 口径 | §7.4/7.5/7.7 对照能力增强；默认行为不变 |
 
 > 下一次实现完成后，请在此表追加一行，并更新上方受影响章节、能力快照和验证证据。

@@ -170,14 +170,17 @@ def analyze(req: AnalyzeRequest) -> dict[str, Any]:
     A_bypass = piston.area_bypass_m2()
     has_bypass = A_bypass > 0
 
+    physics = _physics_from(req.physics)
     res = cf.solve_split(Q_point, piston, fluid, gap, n_grid=req.grid_points,
-                         C_d=coef.C_d, C_f=coef.C_f)
+                         C_d=coef.C_d, C_f=coef.C_f, physics=physics,
+                         direction="compression")
 
     vs = np.linspace(0.0, req.operating.v_max_mps, req.operating.n_points)
     cur = cf.solve_curve(vs, piston, fluid, gap,
                          split=has_bypass,
                          n_grid=max(200, req.grid_points // 2),
-                         C_d=coef.C_d, C_f=coef.C_f)
+                         C_d=coef.C_d, C_f=coef.C_f, physics=physics,
+                         direction="compression")
 
     r_mm = res.r_m * 1e3
     h_mm = res.h_m * 1e3
@@ -285,6 +288,12 @@ def analyze(req: AnalyzeRequest) -> dict[str, Any]:
                   A_flow_m2=res.A_flow_m2, flow_section=res.flow_section,
                   flow_area_model=res.flow_area_model,
                   flow_area_candidates_m2=res.flow_area_candidates,
+                  physics_model=res.physics_model, load_model=res.load_model,
+                  force_model=res.force_model,
+                  load_area_mm2=res.load_area_m2 * 1e6,
+                  F_load_N=res.F_load_N,
+                  F_pressure_chambers_N=res.F_pressure_chambers_N,
+                  F_damper_model=res.F_damper_model,
                   model_version=opt.MODEL_VERSION,
                   model_capabilities=dict(opt.MODEL_CAPABILITIES),
                   h_port_m=res.h_port, v_port_mps=res.v_port,
@@ -368,6 +377,38 @@ def _layers_mm(req) -> list[tuple[float, float, float]]:
     return [(l.d_in_mm, l.d_out_mm, l.t_mm) for l in req.layers]
 
 
+def _layer_geom_warnings(layers_mm, piston) -> list[str]:
+    """阀片内径应不小于杆径；否则只是夹持区内的无效悬伸，提示用户核对."""
+    out: list[str] = []
+    rod = float(getattr(piston, "d_rod_mm", 0.0))
+    for i, (d_in, _d_out, _t) in enumerate(layers_mm, 1):
+        if float(d_in) + 1e-9 < rod:
+            out.append(f"第 {i} 片内径 Ø{d_in:g} mm < 杆径 Ø{rod:g} mm，"
+                       "物理上无法套装；夹持区内的悬伸不参与变形，请核对输入")
+    return out
+
+
+def _physics_from(inp) -> cf.PhysicsModelSpec:
+    """把 API 口径（PhysicsInput / IterateParams）转成核心物理模型."""
+    load_model = getattr(inp, "load_model", "legacy_full_land")
+    compression_area = getattr(inp, "compression_area_mm2", None)
+    load_r0 = getattr(inp, "load_start_radius_mm", None)
+    if load_model == "paper_annulus" and not (compression_area or load_r0):
+        raise ValidationError(
+            "paper_annulus 需要 compression_area_mm2（等效承压面积 As）"
+            "或 load_start_radius_mm（r0）")
+    try:
+        return cf.PhysicsModelSpec(
+            load_model=load_model,
+            flow_area_model=getattr(inp, "flow_area_model", "min_normal"),
+            force_model=getattr(inp, "force_model", "dp_effective"),
+            load_start_radius_mm=load_r0,
+            compression_area_mm2=compression_area,
+            rebound_area_mm2=getattr(inp, "rebound_area_mm2", None))
+    except ValueError as exc:
+        raise ValidationError(f"物理模型口径非法: {exc}") from exc
+
+
 def _spec_from(par, coef) -> cp.IterationSpec:
     return cp.IterationSpec(
         alpha=par.alpha, tol_um=par.tol_um, max_iter=par.max_iter,
@@ -381,7 +422,8 @@ def _spec_from(par, coef) -> cp.IterationSpec:
         sector_scale=getattr(par, "sector_scale", True),
         nl_tol=getattr(par, "nl_tol", 1e-6),
         flow_area_model=getattr(par, "flow_area_model", "min_normal"),
-        inner_edge_open=getattr(par, "inner_edge_open", False))
+        inner_edge_open=getattr(par, "inner_edge_open", False),
+        physics=_physics_from(par))
 
 
 def _make_stack(layers_mm, piston, spec):
@@ -444,13 +486,19 @@ def iterate(req) -> dict[str, Any]:
         dict(label="A_th", value=f"{fin.A_th*1e6:.2f} mm²",
              hint=f"v_port = {fin.v_port:.1f} m/s"),
     ]
+    if fin.load_model != "legacy_full_land" or fin.force_model != "dp_effective":
+        kpis.insert(1, dict(
+            label="承压面积 · 载荷",
+            value=f"{fin.load_area_m2*1e6:.1f} mm²",
+            hint=f"{fin.load_model} · F_load={fin.F_load_N:.1f} N"))
     if fin.A_bypass_m2 > 0:
         kpis.insert(3, dict(
             label="常通孔分流",
             value=f"{fin.Q_bypass_m3s/max(fin.Q_total_m3s,1e-18)*100:.1f} %",
             hint=f"A_b = {fin.A_bypass_m2*1e6:.3f} mm² · "
                  f"Q_b = {fin.Q_bypass_m3s*1e6:.2f} mL/s"))
-    warn = list(fin.warnings) + _fluid_warnings(fluid)
+    warn = (list(fin.warnings) + _fluid_warnings(fluid)
+            + _layer_geom_warnings(layers_mm, piston))
     if not pt["converged"]:
         warn.append(f"未在 {par.max_iter} 次内收敛（最后残差 "
                     f"{pt['residual_um']:.3f} µm）")
@@ -481,6 +529,13 @@ def iterate(req) -> dict[str, Any]:
                         f"A_b={fin.A_bypass_m2*1e6:.3f} mm² · "
                         f"Q_main={fin.Q_m3s*1e6:.2f} / "
                         f"Q_bypass={fin.Q_bypass_m3s*1e6:.2f} mL/s")
+    if fin.load_model != "legacy_full_land" or fin.force_model != "dp_effective":
+        lines.insert(2, f"物理口径: {fin.load_model} / {fin.flow_area_model} / "
+                        f"{fin.force_model} · 承压面积 "
+                        f"{fin.load_area_m2*1e6:.1f} mm² · r0="
+                        f"{fin.load_start_radius_m*1e3:.2f} mm · "
+                        f"F_load={fin.F_load_N:.1f} N · "
+                        f"F_chambers={fin.F_pressure_chambers_N:.1f} N")
     for h in hist[-6:]:
         lines.append(f"  it {h['iter']:>2}: 残差 {h['residual_um']:8.3f} µm · "
                      f"F {h['F_N']:8.1f} N · h_port {h['h_port_um']:7.1f} µm")
@@ -520,6 +575,13 @@ def iterate(req) -> dict[str, Any]:
                   C_sec_Ns_m=fin.C_sec_Ns_m,
                   flow_area_model=fin.flow_area_model,
                   flow_section=fin.flow_section,
+                  physics_model=fin.physics_model,
+                  load_model=fin.load_model,
+                  force_model=fin.force_model,
+                  load_area_mm2=fin.load_area_m2 * 1e6,
+                  F_load_N=fin.F_load_N,
+                  F_pressure_chambers_N=fin.F_pressure_chambers_N,
+                  F_damper_model=fin.F_damper_model,
                   model_version=opt.MODEL_VERSION,
                   model_capabilities=dict(opt.MODEL_CAPABILITIES),
                   v_port_mps=fin.v_port, Re=fin.Re,
