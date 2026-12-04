@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""P0 物理口径测试：legacy 不变，paper/ports 几何与论文公式可复现."""
+"""P0 物理口径测试：legacy 不变，paper/ports/port_ring 几何与论文公式可复现."""
 from __future__ import annotations
 
 import math
@@ -71,6 +71,22 @@ class PhysicsModelTests(unittest.TestCase):
         self.assertEqual(mask[0], 0.0)   # 内缘以内不承压
         self.assertEqual(mask[3], 0.0)   # 帘幕以外不承压
         self.assertGreater(mask[1] + mask[2], 0.0)
+
+    def test_port_ring_area_and_mask(self):
+        piston = _piston()
+        spec = PhysicsModelSpec(load_model="port_ring")
+        area = spec.area_mm2(piston)
+        expect = (3 * 16.7e-3 / 15e-3 * 0.5
+                  * ((18e-3) ** 2 - (12e-3) ** 2) * 1e6)
+        self.assertAlmostEqual(area, expect, places=6)
+        lo, hi = spec.ring_bounds_m(piston)
+        width = area * 1e-6 / (2 * math.pi * piston.r_port_m())
+        self.assertAlmostEqual(lo, piston.r_port_m() - 0.5 * width, places=12)
+        self.assertAlmostEqual(hi, piston.r_port_m() + 0.5 * width, places=12)
+        r = np.array([lo - 1e-5, 0.5 * (lo + hi), hi + 1e-5])
+        th = np.zeros(3)
+        mask = spec.load_mask(r, th, piston)
+        self.assertEqual(list(mask), [0.0, 1.0, 0.0])
 
     def test_paper_perimeter_area(self):
         piston = _piston()

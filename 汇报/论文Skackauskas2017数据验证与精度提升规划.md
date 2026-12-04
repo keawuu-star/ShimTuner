@@ -57,7 +57,7 @@
 | Abs2 压缩 | 17.0 | 237.2 | 14.61 | 2.39 mm |
 | Abs2 回弹 | 15.0 | 72.8 | 14.20 | 0.80 mm |
 
-这个等效环只用于复现论文的力法模型；它**不代表真实活塞只有一圈窄环进油**。真实压缩侧是 3 个大窗口，回弹侧也是对应的 3 个回油窗口。当前 P0 提供两种载荷口径：`paper_annulus`（论文等效环）和 `ports`（真实窗口扇区）。对真实产品，应使用 `ports`。
+这个等效环只用于复现论文的力法模型；它**不代表真实活塞只有一圈窄环进油**。真实压缩侧是 3 个大窗口，回弹侧也是对应的 3 个回油窗口。当前 P0 提供三种载荷口径：`paper_annulus`（论文等效环）、`ports`（真实窗口扇区）和 `port_ring`（窗口中心等面积环，试验）。对真实产品，应使用 `ports`。
 
 ### 2.4 由窗口总面积反算的真实 3 窗口几何
 
@@ -190,11 +190,11 @@ P0 的 `paper_chambers` 只是把力面积改成压缩 `A_p`/回弹 `A_eff`，�
 
 ### P0（已完成，2026-12-04）
 
-- 三口径开关：`load_model=legacy_full_land|paper_annulus|ports`、`flow_area_model=min_normal|curtain|paper_perimeter`、`force_model=dp_effective|paper_chambers`；
+- 四口径开关：`load_model=legacy_full_land|paper_annulus|ports|port_ring`、`flow_area_model=min_normal|curtain|paper_perimeter`、`force_model=dp_effective|paper_chambers`；
 - `paper_perimeter` 改为整圈外缘周向挠度积分，`ports` 按窗口扇区加载；
 - 论文 6 工况 30 点 runner `FlowSolver/paper_validation.py`；
 - 阀片内径不再要求 ≥ 杆径/夹持直径；内径由安装位/紧固螺栓决定；
-- 82 项 FlowSolver 测试、22 项 Deflection 测试、桌面 smoke。
+- 83 项 FlowSolver 测试、22 项 Deflection 测试、桌面 smoke。
 
 ### P1（2–6 周）：真实几何 + 联合辨识
 
@@ -222,7 +222,7 @@ P0 的 `paper_chambers` 只是把力面积改成压缩 `A_p`/回弹 `A_eff`，�
 
 ## 7. 复现文件与口径
 
-- 验证 runner：`FlowSolver/paper_validation.py`；输出 `paper_analysis/validation/paper_paper.csv`、`paper_legacy.csv`、`paper_*_metrics.json`；
+- 验证 runner：`FlowSolver/paper_validation.py`；输出 `paper_analysis/validation/paper_paper.csv`、`paper_legacy.csv`、`paper_port_ring.csv`、`paper_*_metrics.json`；
 - 对比图：`paper_analysis/validation/comparison_3port.png`；
 - 实验数字化：`paper_analysis/digitized/experimental_points.csv`；
 - 用户工况诊断：`paper_analysis/diag_user_case.json`、`paper_analysis/diag_variants.json`；
@@ -248,3 +248,32 @@ P0 的 `paper_chambers` 只是把力面积改成压缩 `A_p`/回弹 `A_eff`，�
 4. 阀片内径小于杆径是正常结构：活塞杆有夹持段，阀片内径由紧固螺栓/安装位决定；旧版把它判为输入错误并加 warning 的做法已撤销。
 
 本次修订后的代码与报告统一采用：**载荷=3 窗口扇区，流通=整圈外缘挠度积分，力=压缩 A_p/回弹 A_eff（P0 过渡）**。`paper_annulus` 仅保留用于复现论文一维力法，不作为真实产品推荐口径。
+
+---
+
+## 9. `port_ring` 等面积环载荷试验（2026-12-04）
+
+把 3 个窗口的 300.6 mm² 载荷等效成 `r_port=15 mm` 处一条等面积环带
+（径向 13.41–16.60 mm），保持流通 `paper_perimeter`、力 `paper_chambers`
+不变，仅改变载荷形状。
+
+用户 3 窗口工况（12×12）F–v：
+
+| 载荷口径 | 0.05 | 0.10 | 0.20 | 0.30 | 0.40 | MAPE |
+|---|---:|---:|---:|---:|---:|---:|
+| legacy 全环带 | 233.1 | 425.1 | 769.0 | 1067.9 | 1337.3 | 35.3% |
+| ports 窗口扇区 | 331.3 | 468.0 | 582.3 | 647.4 | 712.7 | **11.6%** |
+| port_ring 等面积环 | 408.6 | 604.5 | 749.2 | 809.1 | 876.3 | 28.2% |
+| 论文实验 | 300 | 400 | 550 | 700 | 860 | — |
+
+- **峰值**：`port_ring` 对 v=0.4 最好（876 N vs 860 N，+1.9%），说明等面积环把载荷集中到
+  更有效的半径，能显著抬高高速力；
+- **低速/曲率**：`port_ring` 明显偏硬，0.10 m/s 已达 604 N（实验 400 N），曲线过早饱和；
+  因此全程 MAPE 反而高于 `ports`；
+- **六工况 30 点**：`port_ring` 整体 MAPE 37.12%、RMSE 583.5 N；`paper` 36.30%/657.2 N。
+  `port_ring` 在 Abs2 压缩/回弹、Abs1 回弹开更好，在 Abs1 压缩开/闭上更差；
+- **判断**：载荷形状对峰值影响很大，但单一等面积环不能同时拟合低速和高速；若后续要用，
+  应做成“窗口扇区 + 中心环”的混合载荷并参与辨识，而不是替换 `ports`。
+
+`port_ring` 已作为试验口径接入核心/API/桌面面板和 `paper_validation.py --model port_ring`，
+默认仍是 legacy；3 窗口推荐仍是 `ports + paper_perimeter + paper_chambers`。

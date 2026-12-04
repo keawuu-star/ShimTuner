@@ -12,7 +12,7 @@ from dataclasses import dataclass
 
 import numpy as np
 
-LOAD_MODELS = ("legacy_full_land", "paper_annulus", "ports")
+LOAD_MODELS = ("legacy_full_land", "paper_annulus", "ports", "port_ring")
 FLOW_MODELS = ("min_normal", "curtain", "paper_perimeter")
 FORCE_MODELS = ("dp_effective", "paper_chambers")
 
@@ -35,6 +35,7 @@ class PhysicsModelSpec:
       * legacy_full_land: 夹持半径→窗口外缘整个环带承受 p_up（旧行为）
       * paper_annulus:   论文等效环 r0→a1，A_s=π(a1²−r0²)
       * ports:           仅 N 个实际窗口扇区（径向 r_inner→r_curtain）
+      * port_ring:       窗口中心半径 r_port 处的一圈等面积环带（面积同 ports）
     flow_area_model:
       * min_normal / curtain: 旧口径
       * paper_perimeter: 整圈外缘周向挠度积分 A=r_out·Σh(θ)·Δθ（论文 Eq.17 的离散化）
@@ -86,6 +87,7 @@ class PhysicsModelSpec:
             "legacy_full_land": "全环带载荷",
             "paper_annulus": "论文等效环",
             "ports": "窗口扇区载荷",
+            "port_ring": "窗口中心等面积环",
             "min_normal": "最小法向面积",
             "curtain": "外缘帘幕",
             "paper_perimeter": "整圈外缘周长",
@@ -96,6 +98,37 @@ class PhysicsModelSpec:
                 f"{names[self.force_model]}")
 
     # ---- 载荷几何 ----
+    @staticmethod
+    def _ports_area_mm2(piston) -> float:
+        """N 个窗口扇区的等张角面积 (mm²)，与 ports/port_ring 共用."""
+        r_in = piston.r_inner_m()
+        r_out = piston.r_curtain_m()
+        width = piston.port_width_mm * 1e-3
+        return (piston.n_ports * width / piston.r_port_m()
+                * 0.5 * (r_out * r_out - r_in * r_in) * 1e6)
+
+    def ring_bounds_m(self, piston) -> tuple[float, float]:
+        """port_ring 的径向范围 (m)：以 r_port 为中心、面积等于 ports 的环带.
+
+        中心半径保持 r_port；若环带越出夹持面/窗口外缘，则整体平移，
+        仍保持环带宽度，并在 ``warnings`` 中提示面积不再严格相等。
+        """
+        area_m2 = self._ports_area_mm2(piston) * 1e-6
+        r_c = piston.r_port_m()
+        width = area_m2 / (2.0 * math.pi * r_c)
+        lo = r_c - 0.5 * width
+        hi = r_c + 0.5 * width
+        seat = piston.r_seat_m()
+        edge = piston.r_curtain_m()
+        if lo < seat:
+            hi += seat - lo
+            lo = seat
+        if hi > edge:
+            lo -= hi - edge
+            hi = edge
+        lo = max(lo, seat)
+        return lo, max(hi, lo)
+
     def area_mm2(self, piston, direction: str = "compression") -> float:
         """当前口径的有效承压面积 (mm²)."""
         if self.load_model == "legacy_full_land":
@@ -115,19 +148,16 @@ class PhysicsModelSpec:
             raise ValueError(
                 "paper_annulus 需要 compression_area_mm2 / rebound_area_mm2，"
                 "或显式 load_start_radius_mm")
-        # ports: 等张角扇形面积（中心弧长按等张角换算）
-        r_in = piston.r_inner_m()
-        r_out = piston.r_curtain_m()
-        width = piston.port_width_mm * 1e-3
-        return (piston.n_ports * width / piston.r_port_m()
-                * 0.5 * (r_out * r_out - r_in * r_in) * 1e6)
+        # ports / port_ring: 同一物理窗口面积的两种等效载荷分布
+        return self._ports_area_mm2(piston)
 
     def r0_m(self, piston, direction: str = "compression") -> float:
         """载荷起始半径.
 
-        legacy 从座面开始；ports 从窗口内缘开始；paper 用
-        ``r0=sqrt(a1²−As/π)``，As 未给时要求显式 ``load_start_radius_mm``。
-        本方法不回调 ``area_mm2``，避免 paper 口径缺 As 时递归。
+        legacy 从座面开始；ports 从窗口内缘开始；port_ring 从等面积
+        环带内缘开始；paper 用 ``r0=sqrt(a1²−As/π)``，As 未给时要求
+        显式 ``load_start_radius_mm``。本方法不回调 ``area_mm2``，避免
+        paper 口径缺 As 时递归。
         """
         if self.load_start_radius_mm is not None:
             return self.load_start_radius_mm * 1e-3
@@ -135,6 +165,8 @@ class PhysicsModelSpec:
             return piston.r_seat_m()
         if self.load_model == "ports":
             return piston.r_inner_m()
+        if self.load_model == "port_ring":
+            return self.ring_bounds_m(piston)[0]
         chosen = (self.compression_area_mm2
                   if str(direction).lower() != "rebound"
                   else (self.rebound_area_mm2 or self.compression_area_mm2))
@@ -157,6 +189,9 @@ class PhysicsModelSpec:
         if self.load_model == "paper_annulus":
             r0 = self.r0_m(piston, direction)
             return ((r >= r0) & (r <= piston.r_outer_m())).astype(float)
+        if self.load_model == "port_ring":
+            lo, hi = self.ring_bounds_m(piston)
+            return ((r >= lo) & (r <= hi)).astype(float)
         # ports：径向窗口带 + 最近窗口角差半宽
         r_in = piston.r_inner_m()
         r_out = piston.r_curtain_m()
@@ -171,8 +206,17 @@ class PhysicsModelSpec:
     def flow_area_override(self) -> str | None:
         return self.flow_area_model if self.flow_area_model != "min_normal" else None
 
-    def warnings(self) -> list[str]:
+    def warnings(self, piston=None) -> list[str]:
         out: list[str] = []
+        if self.load_model == "port_ring" and piston is not None:
+            area_m2 = self._ports_area_mm2(piston) * 1e-6
+            width = area_m2 / (2.0 * math.pi * piston.r_port_m())
+            lo_ideal = piston.r_port_m() - 0.5 * width
+            hi_ideal = piston.r_port_m() + 0.5 * width
+            if (lo_ideal < piston.r_seat_m() - 1e-12
+                    or hi_ideal > piston.r_curtain_m() + 1e-12):
+                out.append("port_ring 等面积环带越出夹持面/窗口外缘，"
+                           "已整体平移；面积不再严格等于窗口面积")
         if self.flow_area_model == "paper_perimeter" and self.load_model == "legacy_full_land":
             out.append("paper_perimeter 与 legacy_full_land 混用：流通面积按整圈，"
                        "载荷却是全环带，仅用于对照，不建议作为标定口径")

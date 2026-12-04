@@ -48,7 +48,7 @@
 model_version      = flow-fsi-v1.3
 model_level        = level2-partial
 effective_flow_area= true（min_normal：outer + side；paper_perimeter：整圈外缘周向积分；inner 可选）
-physics_model_switch = true（legacy_full_land / paper_annulus / ports；
+physics_model_switch = true（legacy_full_land / paper_annulus / ports / port_ring；
                         min_normal / curtain / paper_perimeter；
                         dp_effective / paper_chambers；默认 legacy）
 paper_validation_runner = true（Abs1/Abs2 共 6 工况 30 点）
@@ -68,12 +68,13 @@ A_eff = min(A_outer, A_side)，其中 A_outer 为外缘弧长×间隙，A_side �
 
 ## 最近验证证据
 
-- FlowSolver：82 项测试通过（新增 7 项物理口径测试）；
+- FlowSolver：83 项测试通过（新增 8 项物理口径测试，含 port_ring 几何）；
 - DeflectionSolver：22 项测试通过；
 - `channel_flow.py` 自检通过；Electron `--smoke-test` / `--smoke-iterate` 通过；
 - `npm run smoke:optimize` 通过：归一化 RMSE 1.82%，带外 0/6；
 - `paper_validation.py --model legacy`：3 窗口 30 点整体 MAPE 31.16%，Abs1 压缩闭 36.01%；
 - `paper_validation.py --model paper`：3 窗口 30 点整体 MAPE 36.30%，Abs1 压缩闭 12.57%；
+- `paper_validation.py --model port_ring`：3 窗口 30 点整体 MAPE 37.12%/RMSE 583.5 N（试验口径，不替代 ports）；
 - 当前演示工况生效截面为 `side`：A_flow≈7.32 mm²；
 - 轴对称快路径 vs 2D 16×12 最大力差 ≤0.65%，标定系数 vK 1.0730。
 
@@ -93,5 +94,6 @@ A_eff = min(A_outer, A_side)，其中 A_outer 为外缘弧长×间隙，A_side �
 | 2026-12-01 | `c4bc326` | codex：v–F 反推、轴对称快路径、后台任务、UI | 75+22 测试、smoke:optimize | §7.1/7.2/7.7 部分推进；逆推能力建立 |
 | 2026-12-01 | `ef333f7` | 最小法向有效面积 outer/side；Fstack/Fshaft 字段；level2-partial 能力 | 75+22 测试、smoke:optimize | §7.5 从“未实现”提升为“部分”；§7.7 部分 |
 | 2026-12-04 | `e55debe` | 可切换物理口径（载荷/流通/力）、API/UI、论文 runner、内径不再误报 | 82+22 测试；smoke single/iterate；论文 30 点 ×2 口径；整圈外缘周向积分 | §7.4/7.5/7.7 对照能力增强；默认行为不变 |
+| 2026-12-04 | 待提交 | 新增 `port_ring` 载荷口径（r_port 等面积环）与 UI/runner 开关 | 83+22 测试；用户 3 窗口 F–v 与论文 6 工况 30 点 ×3 口径 | 载荷形状对照能力；默认仍 legacy，ports 保持推荐 |
 
 > 下一次实现完成后，请在此表追加一行，并更新上方受影响章节、能力快照和验证证据。

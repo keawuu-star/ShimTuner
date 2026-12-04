@@ -4,6 +4,7 @@
 用法：
   python paper_validation.py --model paper
   python paper_validation.py --model legacy --out paper_analysis/validation
+  python paper_validation.py --model port_ring --out paper_analysis/validation
 
 数据来源：论文 Table 1/2、Fig.6/7 数字化值（`paper_analysis/validation/
 validation_table.csv` 中的实验列）；不参与任何内部优化目标。
@@ -121,6 +122,12 @@ def run(model: str, n_radial: int, n_theta: int, deck: float):
                 load_model="ports", flow_area_model="paper_perimeter",
                 force_model="paper_chambers", compression_area_mm2=area,
                 rebound_area_mm2=area)
+        elif model == "port_ring":
+            # 试验口径：把窗口载荷等效成 r_port 处的一圈等面积环带。
+            physics = cf.PhysicsModelSpec(
+                load_model="port_ring", flow_area_model="paper_perimeter",
+                force_model="paper_chambers", compression_area_mm2=area,
+                rebound_area_mm2=area)
         else:
             physics = cf.PhysicsModelSpec(
                 load_model="ports", flow_area_model="min_normal",
@@ -169,7 +176,7 @@ def _metrics(rows, model):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--model", choices=["legacy", "paper", "ports"],
+    ap.add_argument("--model", choices=["legacy", "paper", "ports", "port_ring"],
                     default="paper")
     ap.add_argument("--n-radial", type=int, default=24)
     ap.add_argument("--n-theta", type=int, default=12)

@@ -76,7 +76,7 @@ class PhysicsInput(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     load_model: Literal["legacy_full_land", "paper_annulus",
-                        "ports"] = "legacy_full_land"
+                        "ports", "port_ring"] = "legacy_full_land"
     flow_area_model: Literal["min_normal", "curtain",
                              "paper_perimeter"] = "min_normal"
     force_model: Literal["dp_effective", "paper_chambers"] = "dp_effective"
@@ -134,7 +134,7 @@ class IterateParams(BaseModel):
     inner_edge_open: bool = False
     # P0 口径：默认 legacy 保持旧结果；paper/ports 用于对照与论文验证
     load_model: Literal["legacy_full_land", "paper_annulus",
-                        "ports"] = "legacy_full_land"
+                        "ports", "port_ring"] = "legacy_full_land"
     force_model: Literal["dp_effective", "paper_chambers"] = "dp_effective"
     load_start_radius_mm: float | None = Field(default=None, gt=0, le=1000)
     compression_area_mm2: float | None = Field(default=None, gt=0, le=1e6)

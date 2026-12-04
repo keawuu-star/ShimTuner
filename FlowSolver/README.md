@@ -287,6 +287,7 @@ tol_um, max_iter, relax_step_um, nl, n_radial, n_theta, window_load, window_cont
 | `load_model` | `legacy_full_land`（默认） | 夹持半径→窗口外缘整个环带承受 `p_up`（旧行为） |
 | | `paper_annulus` | 论文等效环 `r0→a1`，`A_s=π(a1²−r0²)`，`r0=sqrt(a1²−A_s/π)` |
 | | `ports` | 仅 N 个实际窗口扇区承压（周向等张角 + 径向窗口带） |
+| | `port_ring` | 把窗口面积等效为 `r_port` 处的一圈等面积环带（面积同 `ports`；试验口径） |
 | `flow_area_model` | `min_normal`（默认）/ `curtain` / `paper_perimeter` | `paper_perimeter` 为整圈外缘周向挠度积分（`A=r_out·Σh(θ)·Δθ`，不是单点 `2πa1h`） |
 | `force_model` | `dp_effective`（默认） | `F=Δp·A_force`（旧行为） |
 | | `paper_chambers` | 压缩 `F=Δp·A_p`、回弹 `F=Δp·A_eff`（论文 Eq.11 的稳态近似） |
@@ -302,11 +303,30 @@ tol_um, max_iter, relax_step_um, nl, n_radial, n_theta, window_load, window_cont
 其中载荷只压 3 个窗口（300.6 mm²），但油从阀片整圈外缘流出，流通面积按整圈外缘周向挠度积分；
 `paper_annulus` 只是论文一维力法的等效环近似，不是真实 3 窗口的载荷形状。
 
+**`port_ring` 等效载荷试验**：把 3 个窗口的 300.6 mm² 压到 `r_port=15 mm`
+处的一条等面积环带（径向 13.41–16.60 mm，面积不变），观察载荷形状对 F–v 的影响。
+用户 3 窗口案例（12×12）结果：
+
+| 载荷口径 | F @0.05 | F @0.10 | F @0.20 | F @0.30 | F @0.40 | MAPE（对论文 Abs1 压缩闭） |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| legacy 全环带 | 233.1 | 425.1 | 769.0 | 1067.9 | 1337.3 | 35.3% |
+| ports 窗口扇区 | 331.3 | 468.0 | 582.3 | 647.4 | 712.7 | 11.6% |
+| port_ring 等面积环 | 408.6 | 604.5 | 749.2 | 809.1 | 876.3 | 28.2% |
+| 论文实验 | 300 | 400 | 550 | 700 | 860 | — |
+
+结论：`port_ring` 把 v=0.4 的峰值拉到 876 N（实验 860 N），但低速段偏硬、
+曲线过早饱和；**对这条实验曲线 `ports` 的全程 MAPE 反而最低**。论文 6 工况
+30 点中，`port_ring` 整体 MAPE 37.12%、RMSE 583.5 N，`paper` 36.30%/657.2 N；
+`port_ring` 在 Abs2 压缩/回弹和 Abs1 回弹开三个工况更好，在 Abs1 压缩开和
+Abs1 压缩闭上更差。因此 `port_ring` 只作为**载荷形状试验开关**保留，不替换
+默认或 3 窗口推荐口径。
+
 论文 6 工况 runner：
 
 ```bash
 python FlowSolver/paper_validation.py --model paper --out paper_analysis/validation
 python FlowSolver/paper_validation.py --model legacy --out paper_analysis/validation
+python FlowSolver/paper_validation.py --model port_ring --out paper_analysis/validation
 ```
 
 当前结果（24×12、h_deck=0.02、3 个等效窗口）：`legacy` 整体 MAPE 31.16%，Abs1 压缩闭

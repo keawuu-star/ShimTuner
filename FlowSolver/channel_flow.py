@@ -692,7 +692,7 @@ def solve_point(Q_m3s: float, piston: PistonSpec, fluid: FluidSpec,
         warn.append("局部压力低于蒸气压：可能空化（v1 未建空化模型）")
     if dp_total < 0:
         warn.append("总压降为负：惯性恢复过强，检查挠度场/流量")
-    warn.extend(phys.warnings())
+    warn.extend(phys.warnings(piston))
 
     return FlowResult(
         Q_m3s=Q_m3s, v_mps=v, p_back=p_back, p_up=p_up, dp_total=dp_total,
