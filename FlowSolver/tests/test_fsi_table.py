@@ -1,0 +1,42 @@
+"""FlowSolver/tests/test_fsi_table.py — 准静态 FSI 流量表."""
+import os
+import sys
+import unittest
+
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+
+import fsi_table as ft  # noqa: E402
+
+
+class TestFlowTable(unittest.TestCase):
+    def _table(self):
+        return ft.FlowTable([0.0, 1.0e-4, 2.0e-4],
+                            [0.0, 0.1e6, 0.2e6])
+
+    def test_interpolation_and_sign(self):
+        q = self._table().valve_flow()
+        self.assertAlmostEqual(q(0.0, 1.0e6, 1.15e6), 1.5e-4)
+        self.assertAlmostEqual(q(0.0, 1.15e6, 1.0e6), -1.5e-4)
+        self.assertEqual(q(0.0, 1.0e6, 1.0e6), 0.0)
+
+    def test_from_points_skips_unconverged(self):
+        pts = [
+            {"Q_valve_m3s": 0.0, "dp_MPa": 0.0, "converged": True},
+            {"Q_valve_m3s": 1e-4, "dp_MPa": 0.1, "converged": True},
+            {"Q_valve_m3s": 9e-4, "dp_MPa": 9.0, "converged": False},
+        ]
+        tab = ft.FlowTable.from_points(pts)
+        self.assertEqual(tab.metadata["n_points"], 2)
+        self.assertAlmostEqual(tab.dp_pa[1], 0.1e6)
+
+    def test_rejects_short_table(self):
+        with self.assertRaises(ValueError):
+            ft.FlowTable([0.0], [0.0])
+
+    def test_rejects_length_mismatch(self):
+        with self.assertRaises(ValueError):
+            ft.FlowTable([0.0, 1e-4], [0.0])
+
+
+if __name__ == "__main__":
+    unittest.main()

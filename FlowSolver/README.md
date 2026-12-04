@@ -504,6 +504,13 @@ dp2/dt = gamma*p2*S3*v2/(V30-S3*x2)
 `Q=C_d A sqrt(2|p2-p1|/ρ)·sign(p2-p1)` 接入腔室积分；它还不是升程 FSI，
 只用于验证“腔室 + 阀流量”时间推进。
 
+`FlowSolver/fsi_table.py` 进一步提供准静态 FSI 流量表：用
+`build_fsi_table(piston, fluid, layers, velocities, spec)` 跑若干
+`coupling.fv_curve` 工作点，得到 `(Q, Δp)` 表；`FlowTable.valve_flow()`
+返回可直接传给 `transient_chamber.simulate` 的回调。这样时间推进时
+每个 RHS 只做插值，不重复分层迭代；代价是表在工作点之间是准静态近似，
+不能替代真正的升程 FSI。
+
 
 ### 窗口分布载荷（v2，可选）
 

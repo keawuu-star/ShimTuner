@@ -1,0 +1,67 @@
+"""准静态 FSI 流量表：把 FlowSolver 的 Q–Δp 结果接到瞬态腔室模型.
+
+这不是升程 FSI 的替代品；它把每个工作点的阀片平衡流量/压差做成表，
+供 `transient_chamber.simulate` 在时间推进中插值使用，用于验证
+“腔室 + 准静态阀”的耦合，而不必每个 RHS 都跑一次分层迭代。
+"""
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+
+import numpy as np
+
+
+@dataclass
+class FlowTable:
+    q_m3s: list[float]
+    dp_pa: list[float]
+    direction: str = "compression"
+    metadata: dict = field(default_factory=dict)
+
+    def __post_init__(self) -> None:
+        if len(self.q_m3s) != len(self.dp_pa) or len(self.q_m3s) < 2:
+            raise ValueError("q_m3s 与 dp_pa 长度必须相同且至少 2 点")
+        q = np.asarray(self.q_m3s, dtype=float)
+        dp = np.asarray(self.dp_pa, dtype=float)
+        order = np.argsort(np.abs(dp))
+        self.q_m3s = q[order].tolist()
+        self.dp_pa = dp[order].tolist()
+
+    @classmethod
+    def from_points(cls, points: list[dict], direction: str = "compression") -> "FlowTable":
+        """从 `coupling.fv_curve` 的 points 构造."""
+        q = [float(p["Q_valve_m3s"]) for p in points if p.get("converged", True)]
+        dp = [float(p["dp_MPa"]) * 1.0e6 for p in points if p.get("converged", True)]
+        return cls(q, dp, direction=direction,
+                   metadata={"n_points": len(q), "source": "fv_curve"})
+
+    def valve_flow(self):
+        """返回 Q(t,p1,p2)：按 |p2-p1| 在表中插值，符号由压差决定."""
+        q = np.asarray(self.q_m3s, dtype=float)
+        dp = np.abs(np.asarray(self.dp_pa, dtype=float))
+        q = np.abs(q)
+        # np.interp 要求递增 x；按压差排序后再插值
+        order = np.argsort(dp)
+        dp_sorted = dp[order]
+        q_sorted = q[order]
+
+        def q_valve(t, p1, p2):
+            delta = float(p2) - float(p1)
+            a = abs(delta)
+            if a <= 0.0:
+                return 0.0
+            flow = float(np.interp(a, dp_sorted, q_sorted))
+            return flow if delta > 0 else -flow
+
+        return q_valve
+
+
+def build_fsi_table(piston, fluid, layers_mm, velocities,
+                    spec=None, direction: str = "compression") -> FlowTable:
+    """用耦合模型生成 Q–Δp 表（调用 `coupling.fv_curve`）."""
+    from coupling import IterationSpec, fv_curve
+
+    s = spec or IterationSpec()
+    curve = fv_curve(velocities, piston, fluid, layers_mm, s,
+                     direction=direction)
+    return FlowTable.from_points(curve["points"], direction=direction)
