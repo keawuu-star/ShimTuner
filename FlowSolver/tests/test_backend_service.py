@@ -117,6 +117,8 @@ class IterateTest(unittest.TestCase):
         self.assertAlmostEqual(row["shaft_speed"], 0.15, places=6)
         self.assertAlmostEqual(row["damping_force"], meta["F_damper"], places=3)
         self.assertEqual(row["converged"], True)
+        self.assertEqual(row["schema_version"], "restackor-result-v1")
+        self.assertEqual(len(row["input_hash"]), 16)
         for key in ("convergence", "pressure", "deflection"):
             self.assertIn(key, out["charts"])
         json.dumps(out)

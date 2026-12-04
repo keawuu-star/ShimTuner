@@ -26,6 +26,8 @@ from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Iterable
 
+RESULT_SCHEMA_VERSION = "restackor-result-v1"
+
 
 # Canonical column order, SI units, from RESTACKOR_SHIM_DAMPING_MODEL.md §10.1.
 STANDARD_COLUMNS = (
@@ -49,7 +51,9 @@ STANDARD_COLUMNS = (
     "iterations",
     # Provenance fields requested by §10.
     "model_version",
+    "schema_version",
     "calibration_id",
+    "input_hash",
     "mesh_level",
     "cavitating",
     "extrapolated",
@@ -95,7 +99,9 @@ class ResultPoint:
     converged: bool
     iterations: int
     model_version: str = ""
+    schema_version: str = RESULT_SCHEMA_VERSION
     calibration_id: str = ""
+    input_hash: str = ""
     mesh_level: str = ""
     cavitating: bool = False
     extrapolated: bool = False
@@ -113,7 +119,9 @@ def from_flow_result(
     converged: bool = True,
     iterations: int = 0,
     model_version: str = "",
+    schema_version: str = RESULT_SCHEMA_VERSION,
     calibration_id: str = "",
+    input_hash: str = "",
     mesh_level: str = "",
     cavitating: bool | None = None,
     extrapolated: bool = False,
@@ -164,7 +172,9 @@ def from_flow_result(
         converged=bool(converged),
         iterations=int(iterations),
         model_version=str(model_version),
+        schema_version=str(schema_version),
         calibration_id=str(calibration_id),
+        input_hash=str(input_hash),
         mesh_level=str(mesh_level),
         cavitating=bool(cavitating),
         extrapolated=bool(extrapolated),
@@ -234,6 +244,7 @@ def validate_row(row) -> list[str]:
 
 
 __all__ = [
+    "RESULT_SCHEMA_VERSION",
     "STANDARD_COLUMNS",
     "ResultPoint",
     "from_flow_result",

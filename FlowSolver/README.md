@@ -287,7 +287,9 @@ tol_um, max_iter, relax_step_um, nl, n_radial, n_theta, window_load, window_cont
 damping_force, damping_coefficient, stack_force, port_edge_lift, area_closed,
 area_current, area_wide_open, volume_flow, pressure_compression,
 pressure_rebound, pressure_reservoir, liquid_fraction, converged, iterations`
-以及 `model_version/calibration_id/mesh_level/cavitating/extrapolated`。
+以及 `model_version/schema_version/calibration_id/input_hash/mesh_level/cavitating/extrapolated`。
+`input_hash` 是请求 JSON 的稳定短 SHA-256（16 位），`schema_version` 当前为
+`restackor-result-v1`，用于复现和结果追溯。
 
 命令行/标定脚本可直接转 CSV：
 

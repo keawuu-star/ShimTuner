@@ -8,6 +8,8 @@
 """
 from __future__ import annotations
 
+import hashlib
+import json
 import math
 import os
 import sys
@@ -48,6 +50,17 @@ class ValidationError(ValueError):
 # ------------------------------------------------------------
 # 请求 → 物理对象
 # ------------------------------------------------------------
+def _request_hash(req) -> str:
+    """Stable short SHA-256 of the request payload (provenance, §18)."""
+    try:
+        payload = req.model_dump(mode="json")
+    except AttributeError:
+        payload = dict(req)
+    raw = json.dumps(payload, ensure_ascii=False, sort_keys=True,
+                     separators=(",", ":")).encode("utf-8")
+    return hashlib.sha256(raw).hexdigest()[:16]
+
+
 def _piston_from(p) -> cf.PistonSpec:
     # 界面口径：夹持直径 / 最大阀片直径（旧 radius 字段仍兼容）
     clamp_d = getattr(p, "clamp_diameter_mm", None)
@@ -303,6 +316,7 @@ def analyze(req: AnalyzeRequest) -> dict[str, Any]:
                       res, case_id="analyze", direction="compression",
                       shaft_speed=float(v_point), converged=True, iterations=0,
                       model_version=opt.MODEL_VERSION,
+                      input_hash=_request_hash(req),
                       mesh_level=f"{req.grid_points}").as_dict(),
                   model_version=opt.MODEL_VERSION,
                   model_capabilities=dict(opt.MODEL_CAPABILITIES),
@@ -620,6 +634,7 @@ def iterate(req) -> dict[str, Any]:
                       converged=bool(pt["converged"]),
                       iterations=int(pt["iterations"]),
                       model_version=opt.MODEL_VERSION,
+                      input_hash=_request_hash(req),
                       mesh_level=f"{par.n_radial}x{spec.n_theta_eff()}").as_dict(),
                   kernel=spec.kernel,
                   model_version=opt.MODEL_VERSION,

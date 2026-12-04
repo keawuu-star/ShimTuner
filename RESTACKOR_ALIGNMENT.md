@@ -40,7 +40,7 @@
 | §14 | 项目迁移清单 | 部分 | 输入/输出/模型版本部分具备 | 模型/标定/验证清单未全部闭环 |
 | §15 | Level 1/2/3 分级 | Level 2 partial | 有结构 FEA + 液压网络 + 逆推 | 未达到 Level 3；需继续补物理机制 |
 | §16 | model.json / result.csv / calibration.json / validation.json | 部分 | 项目 JSON、优化结果 JSON/CSV、calibration.json、`restackor_result.py` 标准 result schema/CSV | 缺独立 validation.json（标定器仍写 metrics JSON）与输入哈希 |
-| §18 | model/solver/calibration/schema 版本 | 部分 | `MODEL_VERSION=flow-fsi-v1.5`；标准 result schema 有列定义 | 输入哈希未统一输出；schema 版本仍靠代码/README |
+| §18 | model/solver/calibration/schema 版本 | 已实现（部分） | `MODEL_VERSION=flow-fsi-v1.5`；标准 result schema 含 `schema_version=restackor-result-v1` 与请求 `input_hash` | calibration_id 仍由调用方传入，未从 calibration.json 自动绑定 |
 
 ## 当前模型能力快照
 
@@ -57,7 +57,7 @@ parallel_branches        = true（needle/fixed/clicker/leak 分项面积与流�
 chamber_pressure_network = false（下一阶段）
 external_calibration = true（`calibration.py`：训练/留出分离，7 参数标定，输出 calibration.json）
 model_registry     = true（`model_registry.py` 单一清单；`GET /api/models`；CLI --check）
-standard_result_schema = true（`restackor_result.py`；`meta.standard_result`；CSV 导出）
+standard_result_schema = true（`restackor_result.py`；`meta.standard_result`；CSV 导出；schema_version/input_hash）
 model_lab          = true（桌面“模型实验台”：多口径同工况对比/应用）
 solver_kernel_switch = true（layered2d / axisymmetric / auto；默认 layered2d）
 paper_validation_runner = true（Abs1/Abs2 共 6 工况 30 点）
@@ -77,7 +77,7 @@ A_eff = min(A_outer, A_side)，其中 A_outer 为外缘弧长×间隙，A_side �
 
 ## 最近验证证据
 
-- FlowSolver：103 项测试通过（标定、并联支路、开阀 Cd 与标准结果 schema 测试）；
+- FlowSolver：103 项测试通过（标定、并联支路、开阀 Cd 与标准结果 schema/哈希测试）；
 - DeflectionSolver：22 项测试通过；
 - `channel_flow.py` 自检通过；Electron `--smoke-test` / `--smoke-iterate` 通过；
 - `restackor_result.py`：标准 result schema/CSV，`/api/analyze`/`/api/iterate` 的 `meta.standard_result` 已接入；
@@ -113,4 +113,5 @@ A_eff = min(A_outer, A_side)，其中 A_outer 为外缘弧长×间隙，A_side �
 | 2026-12-04 | `b92d235` | 开阀压缩流量系数 `C_d_open`（abs1/abs2 独立）与 7 参数再标定 | 98+22 测试；训练/留出/全 30 点 6.54/6.40/6.39%（12×8），24×12 冷启动 7.65%；默认 legacy 不变 | §7.4/7.5 开阀状态与 Cd 标定细化；Abs1 压缩开 22.22%→14.65% |
 
 | 2026-12-04 | `8d37ac3` | 标准结果 schema/CSV（`restackor_result.py`）与 `/api/*` `meta.standard_result` | 103+22 测试；默认 legacy 输出不变 | §10/§16/§18 输出标准与版本字段对齐；腔室动态压力/空化/输入哈希仍未实现 |
+| 2026-12-04 | 待提交 | 标准结果增加 `schema_version` 与请求 `input_hash`（§18 可追溯性） | 103+22 测试；API meta 输出稳定 | §18 版本/哈希对齐；calibration_id 未自动绑定 |
 > 下一次实现完成后，请在此表追加一行，并更新上方受影响章节、能力快照和验证证据。
