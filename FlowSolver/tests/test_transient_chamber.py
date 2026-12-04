@@ -11,6 +11,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
 import transient_chamber as tc  # noqa: E402
+import channel_flow as cf  # noqa: E402
 
 
 class TransientChamberTests(unittest.TestCase):
@@ -56,6 +57,24 @@ class TransientChamberTests(unittest.TestCase):
             tc.TransientSpec(V30_mL=0.0).validate()
         with self.assertRaises(ValueError):
             tc.TransientSpec(gamma=0.0).validate()
+
+
+    def test_orifice_flow_callback(self):
+        p = cf.PistonSpec(d_piston_mm=45.0, d_rod_mm=20.0)
+        f = cf.FluidSpec(rho=850.0, cSt=32.0)
+        q = tc.orifice_flow(p, f, flow_area_m2=20e-6)
+        self.assertGreater(q(0.0, 1.0e6, 1.2e6), 0.0)
+        self.assertLess(q(0.0, 1.2e6, 1.0e6), 0.0)
+        self.assertAlmostEqual(q(0.0, 1.0e6, 1.0e6), 0.0)
+
+    def test_transient_with_orifice_valve(self):
+        s = tc.TransientSpec()
+        p = cf.PistonSpec(d_piston_mm=45.0, d_rod_mm=20.0)
+        f = cf.FluidSpec(rho=850.0, cSt=32.0)
+        q = tc.orifice_flow(p, f, flow_area_m2=20e-6)
+        r = tc.simulate(s, lambda t: 0.1, q, 0.01, dt_s=2e-4)
+        self.assertGreater(r.F_dynamic_N[-1], 0.0)
+        self.assertGreater(r.p2_Pa[-1], r.p1_Pa[-1])
 
 
 if __name__ == "__main__":

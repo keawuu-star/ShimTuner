@@ -125,6 +125,26 @@ def simulate(spec: TransientSpec, velocity_fn, q_valve_fn,
                            F_dynamic_N=F_total - F_static)
 
 
+def orifice_flow(piston, fluid, C_d: float = 0.7,
+                 flow_area_m2: float | None = None):
+    """构造固定孔口阀流量回调 Q(t,p1,p2)，供瞬态腔室骨架使用.
+
+    这是把腔室网络和阀流量接起来的最小接口；`flow_area_m2` 缺省用
+    `piston.area_effective_m2()`，实际应对应阀片升程后的有效面积。
+    """
+    rho = float(fluid.rho)
+    area = float(flow_area_m2) if flow_area_m2 is not None \
+        else piston.area_effective_m2()
+    if area <= 0:
+        raise ValueError("flow_area_m2 必须 > 0")
+
+    def q_valve(t, p1, p2):
+        dp = float(p2) - float(p1)
+        return C_d * area * np.sign(dp) * np.sqrt(2.0 * abs(dp) / rho)
+
+    return q_valve
+
+
 def _integrate(fn, t: float, n: int = 60) -> float:
     if t <= 0:
         return 0.0
@@ -134,4 +154,4 @@ def _integrate(fn, t: float, n: int = 60) -> float:
     return float(trap(vs, ts))
 
 
-__all__ = ["TransientSpec", "TransientResult", "simulate"]
+__all__ = ["TransientSpec", "TransientResult", "simulate", "orifice_flow"]
