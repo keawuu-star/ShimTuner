@@ -1,0 +1,56 @@
+[
+  {
+    "name": "abs1_comp_closed",
+    "mass_kg": 0.008811554782751918,
+    "stiffness_N_m": 4263709.39129487,
+    "natural_hz": 3500.9640957781694,
+    "excitation_hz": 2.0,
+    "ratio": 1750.4820478890847,
+    "quasi_static_ok": true
+  },
+  {
+    "name": "abs1_comp_open",
+    "mass_kg": 0.008811554782751918,
+    "stiffness_N_m": 3949362.0838063993,
+    "natural_hz": 3369.436956848121,
+    "excitation_hz": 2.0,
+    "ratio": 1684.7184784240605,
+    "quasi_static_ok": true
+  },
+  {
+    "name": "abs1_reb_closed",
+    "mass_kg": 0.00475905341226295,
+    "stiffness_N_m": 13131894.060352726,
+    "natural_hz": 8360.332060736424,
+    "excitation_hz": 2.0,
+    "ratio": 4180.166030368212,
+    "quasi_static_ok": true
+  },
+  {
+    "name": "abs1_reb_open",
+    "mass_kg": 0.00475905341226295,
+    "stiffness_N_m": 13166209.668578617,
+    "natural_hz": 8371.248334551528,
+    "excitation_hz": 2.0,
+    "ratio": 4185.624167275764,
+    "quasi_static_ok": true
+  },
+  {
+    "name": "abs2_comp_open",
+    "mass_kg": 0.0015758699989304441,
+    "stiffness_N_m": 3166582.7720861584,
+    "natural_hz": 7134.365586941605,
+    "excitation_hz": 2.0,
+    "ratio": 3567.1827934708026,
+    "quasi_static_ok": true
+  },
+  {
+    "name": "abs2_reb_open",
+    "mass_kg": 0.0026176643380121014,
+    "stiffness_N_m": 11815433.651815768,
+    "natural_hz": 10692.714874657531,
+    "excitation_hz": 2.0,
+    "ratio": 5346.357437328766,
+    "quasi_static_ok": true
+  }
+]

@@ -432,3 +432,10 @@ BDF 积分。六工况动态峰值：
 
 瞬态表同时输出 `lift_um`（峰值开度 216/186/251 µm，对应 Abs1 闭/Abs1 开/Abs2 开）；
 该值由稳态 FSI 表按 `Δp` 插值，用于对照阀口开度/面积，不是独立升程 ODE。
+
+
+**升程动力学适用性筛查**：按阀片堆质量与稳态割线刚度估算一阶频率，
+Abs1 压缩/回弹约 3.5/8.4 kHz，Abs2 压缩/回弹约 7.1/10.7 kHz；相对
+2 Hz 激励的频率比 1700–5300 倍。因此本报告的 2 Hz 台架用准静态表是
+合理近似，升程 ODE 只在 >1 kHz 高频/冲击工况才成为主导。筛查脚本：
+`FlowSolver/lift_frequency.py`，结果 `paper_analysis/validation/lift_frequency.json`。
