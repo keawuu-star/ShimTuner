@@ -101,6 +101,7 @@ class AnalyzeRequest(BaseModel):
     operating: OperatingInput = OperatingInput()
     grid_points: int = Field(default=400, ge=50, le=4000)
     physics: PhysicsInput = PhysicsInput()
+    calibration_id: str = ""
 
 
 class LayerInput(BaseModel):
@@ -147,6 +148,7 @@ class IterateParams(BaseModel):
     load_start_radius_mm: float | None = Field(default=None, gt=0, le=1000)
     compression_area_mm2: float | None = Field(default=None, gt=0, le=1e6)
     rebound_area_mm2: float | None = Field(default=None, gt=0, le=1e6)
+    calibration_id: str = ""
 
 
 class IterateRequest(BaseModel):

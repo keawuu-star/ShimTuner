@@ -94,6 +94,18 @@ class RestackorResultTests(unittest.TestCase):
         self.assertEqual(parsed[0]["case_id"], "write")
         self.assertAlmostEqual(float(parsed[0]["damping_force"]), 860.0)
 
+    def test_calibration_id_and_provenance_columns(self):
+        row = rr.from_flow_result(
+            _fake_result(), case_id="cal", direction="compression",
+            shaft_speed=0.2, calibration_id="fb5f1fc1652f4fdf",
+            input_hash="abc123", mesh_level="12x8")
+        self.assertEqual(row.calibration_id, "fb5f1fc1652f4fdf")
+        parsed = list(csv.DictReader(io.StringIO(rr.rows_to_csv([row]))))[0]
+        self.assertEqual(parsed["calibration_id"], "fb5f1fc1652f4fdf")
+        self.assertEqual(parsed["input_hash"], "abc123")
+        self.assertEqual(parsed["mesh_level"], "12x8")
+
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -40,7 +40,7 @@
 | §14 | 项目迁移清单 | 部分 | 输入/输出/模型版本部分具备 | 模型/标定/验证清单未全部闭环 |
 | §15 | Level 1/2/3 分级 | Level 2 partial | 有结构 FEA + 液压网络 + 逆推 | 未达到 Level 3；需继续补物理机制 |
 | §16 | model.json / result.csv / calibration.json / validation.json | 已实现（部分） | 项目 JSON、优化结果 JSON/CSV、`calibration.json` + `validation.json`、`restackor_result.py` 标准 result schema/CSV | model.json 的 schema 版本/输入哈希仍未统一 |
-| §18 | model/solver/calibration/schema 版本 | 已实现（部分） | `MODEL_VERSION=flow-fsi-v1.5`；`schema_version`/`input_hash`；标定输出含 `calibration_id`、`schema_version`、`dataset_id` | 服务层仍未从 calibration.json 自动绑定 calibration_id |
+| §18 | model/solver/calibration/schema 版本 | 已实现（部分） | `MODEL_VERSION=flow-fsi-v1.5`；`schema_version`/`input_hash`；标定输出含 `calibration_id`、`schema_version`、`dataset_id`；analyze/iterate 请求可传 `calibration_id` 并写入标准结果 | 服务层不会自动从 calibration.json 绑定参数 |
 
 ## 当前模型能力快照
 
@@ -116,4 +116,5 @@ A_eff = min(A_outer, A_side)，其中 A_outer 为外缘弧长×间隙，A_side �
 | 2026-12-04 | `8d37ac3` | 标准结果 schema/CSV（`restackor_result.py`）与 `/api/*` `meta.standard_result` | 103+22 测试；默认 legacy 输出不变 | §10/§16/§18 输出标准与版本字段对齐；腔室动态压力/空化/输入哈希仍未实现 |
 | 2026-12-04 | `45bc374` | 标准结果增加 `schema_version` 与请求 `input_hash`（§18 可追溯性） | 103+22 测试；API meta 输出稳定 | §18 版本/哈希对齐；calibration_id 未自动绑定 |
 | 2026-12-04 | `b5c84db` | `validation.json` 标准输出、`calibration_id`/`dataset_id`/schema 版本与网格记录 | 105+22 测试；12×8 训练/留出/全量 6.54/6.40/6.39% | §16/§18 标定清单与验证文件对齐；服务层自动绑定待做 |
+| 2026-12-04 | 待提交 | 请求级 `calibration_id` 透传到 `meta.standard_result`，README/§18 补充 | 106+22 测试；smoke:iterate 193.5 N 不变 | §18 标定版本可追溯性提升；自动套用仍不做 |
 > 下一次实现完成后，请在此表追加一行，并更新上方受影响章节、能力快照和验证证据。

@@ -289,7 +289,9 @@ area_current, area_wide_open, volume_flow, pressure_compression,
 pressure_rebound, pressure_reservoir, liquid_fraction, converged, iterations`
 以及 `model_version/schema_version/calibration_id/input_hash/mesh_level/cavitating/extrapolated`。
 `input_hash` 是请求 JSON 的稳定短 SHA-256（16 位），`schema_version` 当前为
-`restackor-result-v1`，用于复现和结果追溯。
+`restackor-result-v1`，用于复现和结果追溯。请求可带可选 `calibration_id`
+（analyze/iterate 均支持），会写入 `meta.calibration_id` 与
+`meta.standard_result.calibration_id`；不传则为空，不会自动套用标定参数。
 
 命令行/标定脚本可直接转 CSV：
 

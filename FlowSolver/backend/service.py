@@ -317,6 +317,7 @@ def analyze(req: AnalyzeRequest) -> dict[str, Any]:
                       shaft_speed=float(v_point), converged=True, iterations=0,
                       model_version=opt.MODEL_VERSION,
                       input_hash=_request_hash(req),
+                      calibration_id=getattr(req, "calibration_id", ""),
                       mesh_level=f"{req.grid_points}").as_dict(),
                   model_version=opt.MODEL_VERSION,
                   model_capabilities=dict(opt.MODEL_CAPABILITIES),
@@ -324,6 +325,7 @@ def analyze(req: AnalyzeRequest) -> dict[str, Any]:
                   p_jet_Pa=res.p_jet, F_jet_N=res.F_jet, F_shim_N=res.F_shim,
                   dp_curtain_Pa=res.dp_curtain, dp_viscous_Pa=res.dp_viscous,
                   dp_inertia_Pa=res.dp_inertia, Re=res.Re,
+                  calibration_id=getattr(req, "calibration_id", ""),
                   v_point_mps=v_point, grid_points=req.grid_points))
 
 
@@ -635,6 +637,7 @@ def iterate(req) -> dict[str, Any]:
                       iterations=int(pt["iterations"]),
                       model_version=opt.MODEL_VERSION,
                       input_hash=_request_hash(req),
+                      calibration_id=getattr(par, "calibration_id", ""),
                       mesh_level=f"{par.n_radial}x{spec.n_theta_eff()}").as_dict(),
                   kernel=spec.kernel,
                   model_version=opt.MODEL_VERSION,
@@ -643,7 +646,8 @@ def iterate(req) -> dict[str, Any]:
                   Q_m3s=pt["Q_m3s"], v_mps=par.v_mps,
                   Q_total_m3s=fin.Q_total_m3s,
                   Q_bypass_m3s=fin.Q_bypass_m3s,
-                  A_bypass_m2=fin.A_bypass_m2))
+                  A_bypass_m2=fin.A_bypass_m2,
+                  calibration_id=getattr(par, "calibration_id", "")))
 
 
 def fv_curve(req) -> dict[str, Any]:
