@@ -100,11 +100,13 @@ def _layers(case: dict, a1: float) -> list[tuple[float, float, float]]:
 
 def _spec(physics: cf.PhysicsModelSpec, n_radial: int,
           n_theta: int, C_d: float = 0.7,
-          C_d_rebound: float | None = None) -> cp.IterationSpec:
+          C_d_rebound: float | None = None,
+          C_d_open: float | None = None) -> cp.IterationSpec:
     return cp.IterationSpec(
         alpha=0.5, tol_um=2.0, max_iter=40, relax_step_um=150.0,
         nl=False, n_radial=n_radial, n_theta=n_theta, grid=240,
         C_d=C_d, C_f=0.3, C_d_rebound=C_d_rebound,
+        C_d_open=C_d_open,
         sector_reduction=True, kernel="layered2d",
         physics=physics)
 
@@ -153,8 +155,13 @@ def run(model: str, n_radial: int, n_theta: int, deck: float,
                 force_model="dp_effective")
         C_d = float(params["C_d_comp"]) if params else 0.7
         C_d_reb = float(params["C_d_reb"]) if params else None
+        c_d_open = None
+        if params and direction == "compression":
+            c_d_open = float(params.get(
+                f"C_d_open_abs{case['absorber']}",
+                params.get("C_d_open", C_d)))
         spec = _spec(physics, n_radial, n_theta, C_d=C_d,
-                     C_d_rebound=C_d_reb)
+                     C_d_rebound=C_d_reb, C_d_open=c_d_open)
         stack = cp.build_stack(_layers(case, a1), piston, spec)
         w0 = None
         for v, f_exp in points:

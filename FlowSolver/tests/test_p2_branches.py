@@ -76,6 +76,18 @@ class P2BranchTests(unittest.TestCase):
         self.assertEqual(p.clicker_area_mm2, 3.0)
         self.assertEqual(p.leak_area_mm2, 2.0)
 
+    def test_open_cd_defaults_and_api(self):
+        import coupling as cp
+        from backend.schemas import CoefficientInput
+        spec = cp.IterationSpec(C_d=0.7, C_d_rebound=0.4)
+        self.assertAlmostEqual(spec.C_d_open, 0.7)
+        self.assertAlmostEqual(spec.C_d_rebound_open, 0.4)
+        spec2 = cp.IterationSpec(C_d=0.7, C_d_open=0.5)
+        self.assertAlmostEqual(spec2.C_d_open, 0.5)
+        c = CoefficientInput(C_d_open=0.5, C_d_rebound_open=0.3)
+        self.assertEqual(c.C_d_open, 0.5)
+        self.assertEqual(c.C_d_rebound_open, 0.3)
+
 
 if __name__ == "__main__":
     unittest.main()

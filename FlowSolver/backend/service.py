@@ -438,6 +438,8 @@ def _spec_from(par, coef) -> cp.IterationSpec:
         n_radial=par.n_radial, n_theta=par.n_theta,
         C_d=coef.C_d, C_f=coef.C_f,
         C_d_rebound=getattr(coef, "C_d_rebound", None),
+        C_d_open=getattr(coef, "C_d_open", None),
+        C_d_rebound_open=getattr(coef, "C_d_rebound_open", None),
         window_load=getattr(par, "window_load", False),
         window_contrast=getattr(par, "window_contrast", None),
         sector_reduction=getattr(par, "sector_reduction", True),

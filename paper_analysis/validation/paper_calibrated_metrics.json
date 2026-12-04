@@ -6,8 +6,8 @@
     "points": 5
   },
   "abs1_comp_open": {
-    "MAPE": 22.22,
-    "peak_err_pct": 16.08,
+    "MAPE": 14.65,
+    "peak_err_pct": -0.29,
     "low_err_pct": 1.27,
     "points": 5
   },
@@ -24,9 +24,9 @@
     "points": 5
   },
   "abs2_comp_open": {
-    "MAPE": 12.65,
-    "peak_err_pct": -20.09,
-    "low_err_pct": -10.46,
+    "MAPE": 5.49,
+    "peak_err_pct": -4.37,
+    "low_err_pct": -10.31,
     "points": 5
   },
   "abs2_reb_open": {
@@ -36,7 +36,7 @@
     "points": 5
   },
   "_overall": {
-    "MAPE": 11.24,
-    "RMSE_N": 132.5
+    "MAPE": 8.79,
+    "RMSE_N": 122.13
   }
 }

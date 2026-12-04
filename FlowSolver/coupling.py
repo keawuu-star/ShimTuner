@@ -48,6 +48,8 @@ class IterationSpec:
                  nl: bool = False, n_radial: int = 16, n_theta: int = 12,
                  grid: int = 240, C_d: float = 0.70, C_f: float = 0.30,
                  C_d_rebound: float | None = None,
+                C_d_open: float | None = None,
+                C_d_rebound_open: float | None = None,
                  window_load: bool = False, window_contrast: float | None = None,
                  sector_reduction: bool = True,
                  sector_load: bool | None = None,
@@ -75,6 +77,10 @@ class IterationSpec:
         # 压缩/回弹分别的流量系数（论文 §3.1 明确两者几何不同，可用不同 Cd）
         self.C_d_rebound = (float(C_d) if C_d_rebound is None
                             else float(C_d_rebound))
+        # 针阀打开（存在可变孔流量）时可用不同 Cd；默认为对应的关闭值。
+        self.C_d_open = (self.C_d if C_d_open is None else float(C_d_open))
+        self.C_d_rebound_open = (self.C_d_rebound if C_d_rebound_open is None
+                                  else float(C_d_rebound_open))
         self.C_f = float(C_f)
         # 窗口分布载荷（v2）：周向平滑调制 W(θ) + N 个圆形射流冲击压强叠加。
         # 旧参数 sector_load 作为兼容别名（旧的"阶跃掩膜"已删除）。
@@ -125,6 +131,8 @@ class IterationSpec:
                     n_theta=self.n_theta, n_theta_eff=self.n_theta_eff(),
                     grid=self.grid, C_d=self.C_d,
                     C_d_rebound=self.C_d_rebound, C_f=self.C_f,
+                    C_d_open=self.C_d_open,
+                    C_d_rebound_open=self.C_d_rebound_open,
                     window_load=self.window_load,
                     window_contrast=self.window_contrast,
                     sector_reduction=self.sector_reduction,
@@ -363,7 +371,12 @@ def iterate_point(v_mps: float, piston, fluid, stack: LayeredStack,
     area_seed = 2.0 * math.pi * piston.r_outer_m() * 0.15e-3
     t0 = time.perf_counter()
 
-    C_d = (spec.C_d_rebound if direction == "rebound" else spec.C_d)
+    needle_open = piston.area_needle_m2() > 0.0
+    if direction == "rebound":
+        C_d = (spec.C_d_rebound_open if needle_open
+               else spec.C_d_rebound)
+    else:
+        C_d = spec.C_d_open if needle_open else spec.C_d
     for it in range(1, spec.max_iter + 1):
         area_raw = _stack_outer_area(stack, piston, piston.h_deck_m(),
                                      w_fallback=w)

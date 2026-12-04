@@ -55,7 +55,7 @@ direction_dependent_cd = true（C_d 与 C_d_rebound 分开；默认相等以保�
 fixed_additional_orifice = true（PistonSpec.fixed_orifice_area_mm2，与针阀并联）
 parallel_branches        = true（needle/fixed/clicker/leak 分项面积与流量；clicker/leak 默认 0）
 chamber_pressure_network = false（下一阶段）
-external_calibration = true（`calibration.py`：训练/留出分离，5 参数标定，输出 calibration.json）
+external_calibration = true（`calibration.py`：训练/留出分离，7 参数标定，输出 calibration.json）
 model_registry     = true（`model_registry.py` 单一清单；`GET /api/models`；CLI --check）
 model_lab          = true（桌面“模型实验台”：多口径同工况对比/应用）
 solver_kernel_switch = true（layered2d / axisymmetric / auto；默认 layered2d）
@@ -76,15 +76,15 @@ A_eff = min(A_outer, A_side)，其中 A_outer 为外缘弧长×间隙，A_side �
 
 ## 最近验证证据
 
-- FlowSolver：93 项测试通过（新增 3 项标定/并联支路接口测试）；
+- FlowSolver：98 项测试通过（标定、并联支路与开阀 Cd 接口测试）；
 - DeflectionSolver：22 项测试通过；
 - `channel_flow.py` 自检通过；Electron `--smoke-test` / `--smoke-iterate` 通过；
 - `npm run smoke:optimize` 通过：归一化 RMSE 1.82%，带外 0/6；
 - `paper_validation.py --model legacy`：3 窗口 30 点整体 MAPE 31.16%，Abs1 压缩闭 36.01%；
 - `paper_validation.py --model paper`：3 窗口 30 点整体 MAPE 36.30%，Abs1 压缩闭 12.57%；
 - `paper_validation.py --model port_ring`：3 窗口 30 点整体 MAPE 37.12%/RMSE 583.5 N（试验口径，不替代 ports）；
-- `calibration.py` 12×8：训练 8.80%、留出 8.83%、全 30 点 9.83%/RMSE 124.3 N；24×12 冷启动全 30 点 10.07%/116.9 N（顺序扫描 11.24%/132.5 N）；
-- 标定参数：h_deck=0.014 mm、C_d_comp=0.471、C_d_reb=0.320、A_fixed_comp1=4.125 mm²、A_fixed_comp2=0；
+- `calibration.py` 12×8：训练 6.54%、留出 6.40%、全 30 点 6.39%/RMSE 98.2 N；24×12 冷启动全 30 点 7.65%/105.0 N（顺序扫描 8.79%/122.1 N）；
+- 标定参数：h_deck=0.014 mm、C_d_comp=0.471、C_d_reb=0.320、C_d_open_abs1=0.590、C_d_open_abs2=0.370、A_fixed_comp1=4.125 mm²、A_fixed_comp2=0；
 - 当前演示工况生效截面为 `side`：A_flow≈7.32 mm²；
 - 轴对称快路径 vs 2D 16×12 最大力差 ≤0.65%，标定系数 vK 1.0730。
 
@@ -108,5 +108,6 @@ A_eff = min(A_outer, A_side)，其中 A_outer 为外缘弧长×间隙，A_side �
 | 2026-12-04 | 待提交 | 新增 `model_registry.py`、`GET /api/models`、`kernel` 请求字段、桌面“模型实验台” | 90+22 测试；smoke / smoke:models | §10 模型目录与接口能力增强；默认行为不变 |
 | 2026-12-04 | 待提交 | 方向相关 `C_d`、固定附加孔 Q2、P1 外部标定/留出验证、`model_version=flow-fsi-v1.4` | 93+22 测试；calibration 训练/留出 8.80/8.83%；全 30 点 9.83%（12×8）/10.07%（24×12 冷启动） | §7.4/7.5/7.7/§18 标定与并联支路对齐；默认 legacy 不变 |
 | 2026-12-04 | 待提交 | P2 并联支路分项（needle/fixed/clicker/leak）与 `FlowResult` 分项流量、`model_version=flow-fsi-v1.5` | 97+22 测试；默认 legacy F=2917.3 N 不变 | §7.6 多支路记账对齐；腔室/气室/层流泄漏仍未实现 |
+| 2026-12-04 | 待提交 | 开阀压缩流量系数 `C_d_open`（abs1/abs2 独立）与 7 参数再标定 | 98+22 测试；训练/留出/全 30 点 6.54/6.40/6.39%（12×8），24×12 冷启动 7.65%；默认 legacy 不变 | §7.4/7.5 开阀状态与 Cd 标定细化；Abs1 压缩开 22.22%→14.65% |
 
 > 下一次实现完成后，请在此表追加一行，并更新上方受影响章节、能力快照和验证证据。

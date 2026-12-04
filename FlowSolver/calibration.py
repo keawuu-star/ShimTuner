@@ -4,10 +4,12 @@
 Only the 30 public experimental points are used, with a strict train/hold-out
 split so external validation data never becomes an internal optimization target.
 
-Calibrated parameters (6):
+Calibrated parameters (7 active):
   deck_mm          initial deck gap h_deck
-  C_d_comp         compression-stroke discharge coefficient
+  C_d_comp         compression-stroke discharge coefficient (needle closed)
   C_d_reb          rebound-stroke discharge coefficient
+  C_d_open_abs1    absorber-1 compression discharge coefficient (needle open)
+  C_d_open_abs2    absorber-2 compression discharge coefficient (needle open)
   A_fixed_comp1    absorber-1 compression fixed additional-orifice area, mm2
   A_fixed_comp2    absorber-2 compression fixed additional-orifice area, mm2
   A_fixed_reb1     rebound fixed additional-orifice area, mm2 (fit -> 0)
@@ -40,10 +42,12 @@ TRAIN_SPEEDS = (0.05, 0.20, 0.40)
 VALID_SPEEDS = (0.10, 0.30)
 
 DEFAULT_PARAMS = dict(deck_mm=0.014, C_d_comp=0.47125, C_d_reb=0.32,
+                      C_d_open_abs1=0.59, C_d_open_abs2=0.37,
                       A_fixed_comp1_mm2=4.125, A_fixed_comp2_mm2=0.0,
                       A_fixed_reb1_mm2=0.0)
 BOUNDS = dict(deck_mm=(0.010, 0.045), C_d_comp=(0.45, 0.72),
-              C_d_reb=(0.24, 0.52), A_fixed_comp1_mm2=(0.0, 6.0),
+              C_d_reb=(0.24, 0.52), C_d_open_abs1=(0.35, 0.90),
+              C_d_open_abs2=(0.25, 0.75), A_fixed_comp1_mm2=(0.0, 6.0),
               A_fixed_comp2_mm2=(0.0, 4.0), A_fixed_reb1_mm2=(0.0, 2.0))
 
 
@@ -76,8 +80,13 @@ def _build(case_name: str, p: dict, n_radial: int, n_theta: int):
         load_model="ports", flow_area_model="paper_perimeter",
         force_model="paper_chambers",
         compression_area_mm2=area, rebound_area_mm2=area)
+    c_d_open = None
+    if direction == "compression":
+        c_d_open = float(p.get(f"C_d_open_abs{case['absorber']}",
+                               p["C_d_comp"]))
     spec = pv._spec(physics, n_radial, n_theta,
-                    C_d=p["C_d_comp"], C_d_rebound=p["C_d_reb"])
+                    C_d=p["C_d_comp"], C_d_rebound=p["C_d_reb"],
+                    C_d_open=c_d_open)
     stack = pv.cp.build_stack(pv._layers(case, a1), piston, spec)
     return case_name, area, direction, piston, physics, spec, stack
 
@@ -91,19 +100,8 @@ def _run(case_name: str, p: dict, speeds, n_radial: int, n_theta: int,
     used for the final all-speed report, while the fit keeps warm starts for
     stable convergence.
     """
-    area, direction, bypass_d, _points = pv.EXP[case_name]
-    case = pv.CASES[case_name]
-    a1 = max(r for r, _t in case["layers"])
-    fixed = _fixed_area(case_name, p)
-    piston = pv._piston(case, a1, p["deck_mm"], bypass_d,
-                        fixed_orifice_area_mm2=fixed)
-    physics = pv.cf.PhysicsModelSpec(
-        load_model="ports", flow_area_model="paper_perimeter",
-        force_model="paper_chambers",
-        compression_area_mm2=area, rebound_area_mm2=area)
-    spec = pv._spec(physics, n_radial, n_theta,
-                    C_d=p["C_d_comp"], C_d_rebound=p["C_d_reb"])
-    stack = pv.cp.build_stack(pv._layers(case, a1), piston, spec)
+    _name, area, direction, piston, _physics, spec, stack = _build(
+        case_name, p, n_radial, n_theta)
     fluid = pv.cf.FluidSpec(rho=860.0, T_C=20.0, KV40=32.0,
                             KV100=5.5, VI=100.0)
     rows = []
@@ -175,6 +173,7 @@ def fit(n_radial: int, n_theta: int, rounds: int = 3):
     p = _params_copy(DEFAULT_PARAMS)
     best = objective(p, n_radial, n_theta)
     steps = dict(deck_mm=0.004, C_d_comp=0.03, C_d_reb=0.03,
+                 C_d_open_abs1=0.04, C_d_open_abs2=0.04,
                  A_fixed_comp1_mm2=1.0, A_fixed_comp2_mm2=0.5,
                  A_fixed_reb1_mm2=0.5)
     print(f"start objective={best:.3f} p={p}")

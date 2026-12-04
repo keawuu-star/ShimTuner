@@ -64,6 +64,8 @@ class CoefficientInput(BaseModel):
     C_d: float = Field(default=0.70, gt=0, le=5)
     C_f: float = Field(default=0.30, ge=0, le=5)
     C_d_rebound: float | None = Field(default=None, gt=0, le=5)
+    C_d_open: float | None = Field(default=None, gt=0, le=5)
+    C_d_rebound_open: float | None = Field(default=None, gt=0, le=5)
 
 
 class OperatingInput(BaseModel):
