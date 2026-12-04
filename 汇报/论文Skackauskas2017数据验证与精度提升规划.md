@@ -364,7 +364,7 @@ python FlowSolver/paper_validation.py --model paper \
   `schema_version=restackor-result-v1`、`model_version`、`input_hash`；
   请求可带 `calibration_id` 并写入标准结果，便于把某次标定与实验结果绑定。
 - P2 已完成并联支路分项：`needle/fixed/clicker/leak` 四个面积、分项流量进入
-  `FlowResult`/API；默认全为 0，legacy 数值不变。腔室/气室动态压力网络仍未实现，
+  `FlowResult`/API；`F_mid_N`/`F_base_N` 按 `valve_type` 输出；默认全为 0/单阀，legacy 数值不变。腔室/气室动态压力网络仍未实现，
   因此 `paper_chambers` 仍只是准静态力口径，不应当作完整 Eq.11。
 - 下一步优先级：p1/p2/p3 三节点压力 + 浮活塞/绝热气体 + 层流泄漏，再校准；
   在此之前不再增加纯拟合参数。
