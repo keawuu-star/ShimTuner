@@ -425,3 +425,7 @@ BDF 积分。六工况动态峰值：
 
 这已经是从“峰值点”推进到完整滞回环的验证；但阀片升程仍是准静态表，
 不是逐时间步的升程 FSI。输出见 `paper_analysis/validation/transient_loops.csv`。
+
+![瞬态 F–v 环](../paper_analysis/validation/transient_loop.png)
+
+逐点数据：`paper_analysis/validation/transient_loop_timeseries.csv`。

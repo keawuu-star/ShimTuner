@@ -58,7 +58,7 @@ def run_pair(name, cfg, rows, freq_hz=2.0, t_end=0.6, dt=1e-3):
     f = np.asarray(sim.F_dynamic_N)
     exp_p = max(float(r["F_exp_N"]) for r in rows[cfg["comp"]])
     exp_n = -max(float(r["F_exp_N"]) for r in rows[cfg["reb"]])
-    return dict(pair=name, comp=cfg["comp"], reb=cfg["reb"],
+    return sim, dict(pair=name, comp=cfg["comp"], reb=cfg["reb"],
                 F_peak_pos=max(f), F_peak_neg=min(f),
                 F_exp_pos=exp_p, F_exp_neg=exp_n,
                 pos_err_pct=(max(f) - exp_p) / exp_p * 100.0,
@@ -74,16 +74,51 @@ def main():
     ap.add_argument("--out", default=str(ROOT / "paper_analysis" / "validation"))
     args = ap.parse_args()
     rows = _rows(Path(args.csv))
-    recs = [run_pair(k, v, rows) for k, v in PAIRS.items()]
+    recs = []
+    traces = []
     print(f"{'pair':12s} {'F+':>8s} {'exp+':>8s} {'F-':>8s} {'exp-':>8s}")
-    for r in recs:
-        print(f"{r['pair']:12s} {r['F_peak_pos']:8.1f} {r['F_exp_pos']:8.1f} "
-              f"{r['F_peak_neg']:8.1f} {r['F_exp_neg']:8.1f}")
+    for name, cfg in PAIRS.items():
+        sim, rec = run_pair(name, cfg, rows)
+        recs.append(rec)
+        print(f"{name:12s} {rec['F_peak_pos']:8.1f} {rec['F_exp_pos']:8.1f} "
+              f"{rec['F_peak_neg']:8.1f} {rec['F_exp_neg']:8.1f}")
+        traces.append((name, sim))
     p = Path(args.out) / "transient_loops.csv"
     with p.open("w", encoding="utf-8", newline="") as f:
         w = csv.DictWriter(f, fieldnames=list(recs[0]))
         w.writeheader(); w.writerows(recs)
     print(p)
+    p = Path(args.out) / "transient_loop_timeseries.csv"
+    with p.open("w", encoding="utf-8", newline="") as f:
+        w = csv.writer(f)
+        w.writerow(["pair", "t_s", "v_mps", "F_N", "p1_MPa", "p2_MPa"])
+        for name, sim in traces:
+            for i in range(len(sim.t)):
+                w.writerow([name, sim.t[i], sim.v1_mps[i],
+                            sim.F_dynamic_N[i], sim.p1_Pa[i] / 1e6,
+                            sim.p2_Pa[i] / 1e6])
+    print(p)
+    try:
+        import matplotlib
+        matplotlib.use("Agg")
+        import matplotlib.pyplot as plt
+        fig, axes = plt.subplots(1, 3, figsize=(12, 3.6), sharey=True)
+        for ax, (name, sim) in zip(axes, traces):
+            ax.plot(sim.v1_mps, sim.F_dynamic_N, lw=1.6)
+            ax.axhline(0, color="k", lw=0.6)
+            ax.axvline(0, color="k", lw=0.6)
+            ax.set_title(name)
+            ax.set_xlabel("v [m/s]")
+            ax.grid(alpha=0.3)
+        axes[0].set_ylabel("F [N]")
+        fig.suptitle("Transient F-v loops (quasi-static dual table, 2 Hz)")
+        fig.tight_layout()
+        png = Path(args.out) / "transient_loop.png"
+        fig.savefig(png, dpi=150)
+        plt.close(fig)
+        print(png)
+    except Exception as exc:
+        print("plot skipped:", exc)
 
 
 if __name__ == "__main__":
