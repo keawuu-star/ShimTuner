@@ -386,4 +386,8 @@ Abs2 压缩 12.43%、回弹 6.47%。它比 `paper_chambers` 的 6.39% 差，原�
 但它是 **ReSTACKOR 对齐的第一块**：请求字段、`PhysicsModelSpec`、`/api/models`、桌面模型实验台和
 `paper_validation --model chamber` 都已接通，后续可在这个接口上补 p1/p2/p3 动态方程，而不改 API。
 结果文件：`paper_analysis/validation/paper_chamber_calibrated.csv` 与
+
+P2 同时补了可选 Teflon 层流泄漏（论文 Eq.5，默认关闭）：`leak_clearance_mm/leak_length_mm/leak_diameter_mm`，
+`Q4=|((p2-p1)b^3/(12ηl)+ẋb/2)πD|` 并入 `Q_main+Q_bypass+Q4=Q_total`；输出 `Q_leak_laminar_m3s`。
+它用于对齐 ReSTACKOR §7.6/§7.7 的泄漏支路，不参与当前标定，默认 0 时结果不变。
 `paper_chamber_calibrated_metrics.json`。

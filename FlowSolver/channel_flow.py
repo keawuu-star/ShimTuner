@@ -79,6 +79,10 @@ class PistonSpec:
     fixed_orifice_area_mm2: float = 0.0  # 固定附加孔总面积（论文 Q2；与针阀并联）
     clicker_area_mm2: float = 0.0      # clicker 支路等效面积（默认 0）
     leak_area_mm2: float = 0.0         # 泄漏支路等效面积（默认 0）
+    # ---- P2 Teflon 层流泄漏（论文 Eq.5，默认关闭）----
+    leak_clearance_mm: float = 0.0     # 活塞 Teflon 带与缸壁间隙 b
+    leak_length_mm: float = 0.0        # 泄漏长度 l
+    leak_diameter_mm: float = 0.0      # 泄漏直径 D（0 = 用活塞直径）
 
     def validate(self) -> None:
         if not (0 < self.d_rod_mm < self.d_piston_mm):
@@ -96,6 +100,12 @@ class PistonSpec:
             raise ValueError("窗口外缘超出最大阀片半径，无法形成外侧帘幕")
         if self.deck_height_mm <= 0:
             raise ValueError("初始间隙 h_deck 必须 > 0")
+        if self.leak_clearance_mm < 0 or self.leak_length_mm < 0:
+            raise ValueError("层流泄漏间隙/长度必须 ≥ 0")
+        if self.leak_clearance_mm > 0 and self.leak_length_mm <= 0:
+            raise ValueError("层流泄漏开启时必须给 leak_length_mm > 0")
+        if self.leak_clearance_mm > 0 and self.leak_diameter_mm < 0:
+            raise ValueError("层流泄漏直径必须 ≥ 0")
         if self.bypass_n < 0 or self.bypass_d_mm < 0:
             raise ValueError("常通孔个数/直径不能为负")
         if self.bypass_n > 0 and self.bypass_d_mm <= 0:
@@ -192,6 +202,10 @@ class PistonSpec:
         """并联支路总面积 = 针阀 + 固定附加孔 Q2 + clicker + 泄漏."""
         return (self.area_needle_m2() + self.area_fixed_m2()
                 + self.area_clicker_m2() + self.area_leak_m2())
+
+    def laminar_leak_enabled(self) -> bool:
+        """是否启用 Teflon 层流泄漏（论文 Eq.5）."""
+        return self.leak_clearance_mm > 0 and self.leak_length_mm > 0
 
 
 # ============================================================
@@ -427,6 +441,7 @@ class FlowResult:
     A_fixed_m2: float = 0.0          # 固定附加孔面积
     A_clicker_m2: float = 0.0        # clicker 支路面积
     A_leak_m2: float = 0.0           # 泄漏支路等效面积
+    Q_leak_laminar_m3s: float = 0.0  # Teflon 层流泄漏（Eq.5）
     Q_clicker_m3s: float = 0.0       # clicker 分流量
     Q_leak_m3s: float = 0.0          # 泄漏分流量
     # ---- 有效流通面积（文档 RESTACKOR §7.5）----
@@ -477,6 +492,24 @@ def _bypass_flow(dp_pa: float, A_b: float, C_d: float, rho: float) -> float:
     return C_d * A_b * math.sqrt(2.0 * dp_pa / rho)
 
 
+def laminar_leak_flow(dp_pa: float, v_mps: float, piston: PistonSpec,
+                      fluid: FluidSpec) -> float:
+    """Teflon 带层流泄漏（论文 Eq.5）.
+
+    Q4 = |((p2-p1)b^3/(12ηl) + ẋb/2)·πD|；b、l、D 为间隙/长度/直径。
+    默认 b=0 时返回 0；绝对值表示流量大小，方向由压差/速度决定。
+    """
+    if not piston.laminar_leak_enabled():
+        return 0.0
+    b = piston.leak_clearance_mm * 1e-3
+    ell = piston.leak_length_mm * 1e-3
+    d = (piston.leak_diameter_mm or piston.d_piston_mm) * 1e-3
+    mu = fluid.mu()
+    q = ((float(dp_pa) * b ** 3 / (12.0 * mu * ell))
+         + 0.5 * float(v_mps) * b) * math.pi * d
+    return abs(q)
+
+
 def solve_split(Q_total_m3s: float, piston: PistonSpec, fluid: FluidSpec,
                 gap, n_grid: int = 400, C_d: float = 0.70,
                 C_f: float = 0.30, h_min_m: float = 1e-6,
@@ -501,7 +534,8 @@ def solve_split(Q_total_m3s: float, piston: PistonSpec, fluid: FluidSpec,
     if Q_total < 0:
         raise ValueError("Q 必须 ≥ 0")
     A_b = piston.area_bypass_m2()
-    if A_b <= 0:
+    laminar = piston.laminar_leak_enabled()
+    if A_b <= 0 and not laminar:
         res = solve_point(Q_total, piston, fluid, gap, n_grid=n_grid,
                           C_d=C_d, C_f=C_f, h_min_m=h_min_m,
                           force_area_m2=force_area_m2,
@@ -518,6 +552,9 @@ def solve_split(Q_total_m3s: float, piston: PistonSpec, fluid: FluidSpec,
         return res
 
     rho = fluid.rho
+    A_force = (float(force_area_m2) if force_area_m2
+               else piston.area_effective_m2())
+    v_eq = Q_total / A_force
     Cd_b = piston.bypass_Cd
     kw = dict(n_grid=n_grid, C_d=C_d, C_f=C_f, h_min_m=h_min_m,
               force_area_m2=force_area_m2,
@@ -527,10 +564,14 @@ def solve_split(Q_total_m3s: float, piston: PistonSpec, fluid: FluidSpec,
 
     def surplus(Q_main: float) -> float:
         r = solve_point(Q_main, piston, fluid, gap, **kw)
-        return Q_main + _bypass_flow(r.dp_total, A_b, Cd_b, rho) - Q_total
+        q_b = _bypass_flow(r.dp_total, A_b, Cd_b, rho)
+        q_l = laminar_leak_flow(r.dp_total, v_eq, piston, fluid)
+        return Q_main + q_b + q_l - Q_total
 
     lo, hi = 0.0, Q_total
-    if surplus(hi) < 0:            # 极端：常通孔几乎堵死，主阀无法在 Q_total 内平衡
+    if surplus(lo) >= 0:           # 极端：零压差下的层流泄漏已超过总流量
+        Q_main = 0.0
+    elif surplus(hi) < 0:          # 极端：常通孔几乎堵死，主阀无法在 Q_total 内平衡
         Q_main = Q_total
     else:
         try:
@@ -550,19 +591,22 @@ def solve_split(Q_total_m3s: float, piston: PistonSpec, fluid: FluidSpec,
 
     res = solve_point(Q_main, piston, fluid, gap, **kw)
     res.Q_total_m3s = Q_total
-    res.Q_bypass_m3s = max(Q_total - Q_main, 0.0)
+    qb = _bypass_flow(res.dp_total, A_b, Cd_b, rho) if A_b > 0 else 0.0
+    ql = laminar_leak_flow(res.dp_total, v_eq, piston, fluid)
+    res.Q_bypass_m3s = qb
+    res.Q_leak_laminar_m3s = ql
     res.A_bypass_m2 = A_b
     res.A_needle_m2 = piston.area_needle_m2()
     res.A_fixed_m2 = piston.area_fixed_m2()
     res.A_clicker_m2 = piston.area_clicker_m2()
     res.A_leak_m2 = piston.area_leak_m2()
     if A_b > 0:
-        qb = res.Q_bypass_m3s
         res.Q_clicker_m3s = qb * res.A_clicker_m2 / A_b
         res.Q_leak_m3s = qb * res.A_leak_m2 / A_b
-    A_force = (float(force_area_m2) if force_area_m2
-               else piston.area_effective_m2())
     res.v_mps = Q_total / A_force
+    balance = Q_main + qb + ql - Q_total
+    if abs(balance) > 1e-9 * max(Q_total, 1e-18):
+        res.warnings.append(f"层流泄漏分流失衡 {balance*1e3:.3e} L/s")
     if res.Q_bypass_m3s > 0.9 * Q_total:
         res.warnings.append("常通孔承担 >90% 流量：主阀接近关闭，"
                             "阻尼几乎全部来自常通孔")

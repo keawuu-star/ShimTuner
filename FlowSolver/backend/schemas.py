@@ -32,6 +32,9 @@ class PistonInput(BaseModel):
     fixed_orifice_area_mm2: float = Field(default=0.0, ge=0, le=100000)
     clicker_area_mm2: float = Field(default=0.0, ge=0, le=100000)
     leak_area_mm2: float = Field(default=0.0, ge=0, le=100000)
+    leak_clearance_mm: float = Field(default=0.0, ge=0, le=10)
+    leak_length_mm: float = Field(default=0.0, ge=0, le=1000)
+    leak_diameter_mm: float = Field(default=0.0, ge=0, le=1000)
 
 
 class FluidInput(BaseModel):

@@ -85,7 +85,10 @@ def _piston_from(p) -> cf.PistonSpec:
         bypass_Cd=getattr(p, "bypass_Cd", 0.62),
         fixed_orifice_area_mm2=getattr(p, "fixed_orifice_area_mm2", 0.0),
         clicker_area_mm2=getattr(p, "clicker_area_mm2", 0.0),
-        leak_area_mm2=getattr(p, "leak_area_mm2", 0.0))
+        leak_area_mm2=getattr(p, "leak_area_mm2", 0.0),
+        leak_clearance_mm=getattr(p, "leak_clearance_mm", 0.0),
+        leak_length_mm=getattr(p, "leak_length_mm", 0.0),
+        leak_diameter_mm=getattr(p, "leak_diameter_mm", 0.0))
     try:
         spec.validate()
     except ValueError as exc:

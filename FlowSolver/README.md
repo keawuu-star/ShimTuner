@@ -448,8 +448,21 @@ python FlowSolver/paper_validation.py --model paper \
 
 `area_bypass_m2()` 为四者之和；`solve_split` 按面积比例把 `Q_bypass` 拆到
 `Q_needle/Q_fixed/Q_clicker/Q_leak`，并输出对应 `A_*`、`FlowResult` 字段。默认后两项为 0，
-因此 legacy 结果不变。API 的 `PistonInput` 已暴露这两个字段；这是 Level 2 的支路记账，
-真正的瞬态腔室压力网络、层流泄漏与 Fshaft 仍在 P2 后续。
+因此 legacy 结果不变。API 的 `PistonInput` 已暴露这些字段；这是 Level 2 的支路记账。
+
+### P2 Teflon 层流泄漏（可选，默认关闭）
+
+`PistonSpec.leak_clearance_mm` / `leak_length_mm` / `leak_diameter_mm` 启用论文 Eq.5：
+
+```text
+Q4 = |((p2-p1)·b^3/(12ηl) + ẋ·b/2)·πD|
+```
+
+其中 `b` 为 Teflon 带与缸壁间隙、`l` 为泄漏长度、`D` 为活塞直径（0=用
+`d_piston_mm`）。它按固定点迭代并入 `solve_split` 的流量平衡：
+`Q_main + Q_bypass + Q4 = Q_total`；`FlowResult.Q_leak_laminar_m3s` 输出该分项。
+默认间隙 0 时完全关闭，不影响 legacy；开启后是“孔口 + 层流泄漏”并联的近似，
+不是瞬态泄漏模型。API 字段为 `leak_clearance_mm/leak_length_mm/leak_diameter_mm`。
 
 ### P2 准静态腔室网络（实验口径）
 
