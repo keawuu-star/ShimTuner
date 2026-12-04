@@ -464,6 +464,9 @@ Q4 = |((p2-p1)·b^3/(12ηl) + ẋ·b/2)·πD|
 默认间隙 0 时完全关闭，不影响 legacy；开启后是“孔口 + 层流泄漏”并联的近似，
 不是瞬态泄漏模型。API 字段为 `leak_clearance_mm/leak_length_mm/leak_diameter_mm`。
 
+在 P1 标定参数下扫描泄漏间隙 0.01–0.05 mm，30 点 MAPE 为 7.51–7.56%（无泄漏 7.52%），
+没有改善，因此默认仍为 0、不纳入标定；它仅用于泄漏敏感性/实验台研究。
+
 ### P2 准静态腔室网络（实验口径）
 
 `FlowSolver/chamber.py` 提供 `force_model=chamber_network`：

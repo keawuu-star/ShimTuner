@@ -60,6 +60,13 @@ class LaminarLeakTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             _piston(leak_clearance_mm=0.05).validate()
 
+    def test_api_schema_exposes_leak_fields(self):
+        from backend.schemas import PistonInput
+        p = PistonInput(leak_clearance_mm=0.03, leak_length_mm=20.0,
+                        leak_diameter_mm=0.0)
+        self.assertAlmostEqual(p.leak_clearance_mm, 0.03)
+        self.assertAlmostEqual(p.leak_length_mm, 20.0)
+
 
 if __name__ == "__main__":
     unittest.main()
