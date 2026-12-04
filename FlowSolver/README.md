@@ -484,6 +484,24 @@ F = A_p*p2 - A_eff*p1 - (A_p - A_eff)*p0
 默认仍为 `legacy`；它的价值是先把 ReSTACKOR §7.7 的接口/字段/实验台打通。
 复现：`python FlowSolver/paper_validation.py --model chamber --params paper_analysis/validation/calibration.json --tag chamber_calibrated`。
 
+### P3 瞬态腔室骨架（实验，未接入标定）
+
+`FlowSolver/transient_chamber.py` 提供最小时间积分接口：
+
+```text
+状态: p1(回弹腔), p2(压缩腔=气室, 浮活塞质量忽略)
+x2(p2) 由 p2 = p0*(V30/(V30-S3*x2))^gamma 代数反解
+dp1/dt = E/(V10+S1*x1) * (Q_valve - S1*v1)
+dp2/dt = gamma*p2*S3*v2/(V30-S3*x2)
+```
+
+其中 `Q_valve` 由调用方以 `q_valve_fn(t,p1,p2)` 注入；浮活塞速度由
+油液体积模量方程与气室绝热方程联立消去。模块包含蒸气压截断和体积保护，
+5 项测试覆盖静平衡、压缩/回弹符号、空化截断和参数校验。
+它没有阀片升程 FSI，也不参与当前 6.39% 标定；下一步需把
+`FlowSolver` 的阀片流量作为 `q_valve_fn` 接入，才能做真正的 F–v 瞬态验证。
+
+
 ### 窗口分布载荷（v2，可选）
 
 `iterate.window_load=true` 时，阀片载荷由"环向均布"改为**连续分布函数**（不是阶跃掩膜）：
