@@ -7,6 +7,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+import math
 
 import numpy as np
 
@@ -65,20 +66,24 @@ class FlowTable:
 
 
 def bidirectional_valve_flow(compression: "FlowTable",
-                             rebound: "FlowTable"):
+                             rebound: "FlowTable",
+                             blend_pa: float = 0.0):
     """压缩/回弹双表切换：dp>=0 用压缩表，dp<0 用回弹表.
 
-    两个表各自描述对应方向的工作点；换向时按 |dp| 查表并保持符号。
-    这是完整 F–v 滞回环所需的最小接口。
+    blend_pa>0 时在零压差附近用 tanh 平滑混合两张表，避免瞬时换向
+    的流量阶跃；blend_pa=0 保持硬切换。
     """
     qc = compression.valve_flow()
     qr = rebound.valve_flow()
+    if blend_pa < 0.0:
+        raise ValueError("blend_pa 必须 >= 0")
 
     def q_valve(t, p1, p2):
         delta = float(p2) - float(p1)
-        if delta >= 0.0:
-            return qc(t, p1, p2)
-        return qr(t, p1, p2)
+        if blend_pa <= 0.0:
+            return qc(t, p1, p2) if delta >= 0.0 else qr(t, p1, p2)
+        w = 0.5 * (1.0 + math.tanh(delta / blend_pa))
+        return w * qc(t, p1, p2) + (1.0 - w) * qr(t, p1, p2)
 
     return q_valve
 

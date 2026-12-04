@@ -530,9 +530,10 @@ dp2/dt = gamma*p2*S3*v2/(V30-S3*x2)
 
 完整 F–v 环：`python FlowSolver/transient_loop.py` 用压缩/回弹两张表
 经 `bidirectional_valve_flow` 按 dp 符号切换，0.6 s、2 Hz、v=0.4 m/s：
-Abs1 闭 +756 N/−2622 N（实验 +860/−2890）、Abs1 开 +599 N/−2199 N
-（实验 +710/−2050）、Abs2 开 +720 N/−2482 N（实验 +830/−2360）。
-正/负峰值误差均在 −15.6%~+7.3%。这是“腔室+准静态双表”的滞回环，
+Abs1 闭 +756 N/−2648 N（实验 +860/−2890）、Abs1 开 +599 N/−2199 N
+（实验 +710/−2050）、Abs2 开 +724 N/−2477 N（实验 +830/−2360）。
+正/负峰值误差均在 −15.6%~+7.3%。双表在零压差附近用 `blend_pa=2000`
+做 tanh 平滑，减少换向折点。这是“腔室+准静态双表”的滞回环，
 仍不是升程 FSI。
 `transient_loop.py` 同时输出逐点 `transient_loop_timeseries.csv` 与
 三联图 `transient_loop.png`，便于检查换向和形状。

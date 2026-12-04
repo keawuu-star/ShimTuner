@@ -48,7 +48,7 @@ def run_pair(name, cfg, rows, freq_hz=2.0, t_end=0.6, dt=1e-3):
     a_eff = math.pi / 4 * (cfg["D"] ** 2 - cfg["rod"] ** 2) * 1e-6
     comp = _table(rows[cfg["comp"]], a_eff)
     reb = _table(rows[cfg["reb"]], a_eff)
-    q = ft.bidirectional_valve_flow(comp, reb)
+    q = ft.bidirectional_valve_flow(comp, reb, blend_pa=2000.0)
     spec = tc.TransientSpec(S1_mm2=a_eff * 1e6, S2_mm2=a_p * 1e6,
                             S3_mm2=a_p * 1e6)
     v = cfg["v"]

@@ -58,6 +58,19 @@ class TestFlowTable(unittest.TestCase):
         self.assertGreater(abs(q(0.0, 1.1e6, 1.0e6)),
                            abs(q(0.0, 1.0e6, 1.1e6)))
 
+    def test_bidirectional_blend_is_continuous(self):
+        comp = ft.FlowTable([0.0, 1e-4], [0.0, 0.2e6])
+        reb = ft.FlowTable([0.0, 2e-4], [0.0, 0.1e6])
+        q = ft.bidirectional_valve_flow(comp, reb, blend_pa=2000.0)
+        lo = q(0.0, 1.0e6, 0.999e6)
+        mid = q(0.0, 1.0e6, 1.0e6)
+        hi = q(0.0, 1.0e6, 1.001e6)
+        self.assertEqual(mid, 0.0)
+        self.assertGreater(hi, 0.0)
+        self.assertLess(lo, 0.0)
+        self.assertLess(abs(hi - mid), 1e-5)
+        self.assertLess(abs(mid - lo), 1e-5)
+
     def test_table_callback_drives_transient_loop(self):
         tab = ft.FlowTable([0.0, 1.0e-4, 2.0e-4],
                            [0.0, 0.2e6, 0.4e6])
