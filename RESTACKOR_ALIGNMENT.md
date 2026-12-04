@@ -116,5 +116,5 @@ A_eff = min(A_outer, A_side)，其中 A_outer 为外缘弧长×间隙，A_side �
 | 2026-12-04 | `8d37ac3` | 标准结果 schema/CSV（`restackor_result.py`）与 `/api/*` `meta.standard_result` | 103+22 测试；默认 legacy 输出不变 | §10/§16/§18 输出标准与版本字段对齐；腔室动态压力/空化/输入哈希仍未实现 |
 | 2026-12-04 | `45bc374` | 标准结果增加 `schema_version` 与请求 `input_hash`（§18 可追溯性） | 103+22 测试；API meta 输出稳定 | §18 版本/哈希对齐；calibration_id 未自动绑定 |
 | 2026-12-04 | `b5c84db` | `validation.json` 标准输出、`calibration_id`/`dataset_id`/schema 版本与网格记录 | 105+22 测试；12×8 训练/留出/全量 6.54/6.40/6.39% | §16/§18 标定清单与验证文件对齐；服务层自动绑定待做 |
-| 2026-12-04 | 待提交 | 请求级 `calibration_id` 透传到 `meta.standard_result`，README/§18 补充 | 106+22 测试；smoke:iterate 193.5 N 不变 | §18 标定版本可追溯性提升；自动套用仍不做 |
+| 2026-12-04 | `da838af` | 请求级 `calibration_id` 透传到 `meta.standard_result`，README/§18 补充 | 106+22 测试；smoke:iterate 193.5 N 不变 | §18 标定版本可追溯性提升；自动套用仍不做 |
 > 下一次实现完成后，请在此表追加一行，并更新上方受影响章节、能力快照和验证证据。
