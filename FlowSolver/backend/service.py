@@ -31,6 +31,7 @@ if _DEFL not in sys.path:
 import channel_flow as cf  # noqa: E402
 import model_registry as mr  # noqa: E402
 import optimization as opt  # noqa: E402
+import restackor_result as rr  # noqa: E402
 from .schemas import AnalyzeRequest  # noqa: E402
 
 BACKEND_VERSION = "1.2.0"
@@ -298,6 +299,11 @@ def analyze(req: AnalyzeRequest) -> dict[str, Any]:
                   F_load_N=res.F_load_N,
                   F_pressure_chambers_N=res.F_pressure_chambers_N,
                   F_damper_model=res.F_damper_model,
+                  standard_result=rr.from_flow_result(
+                      res, case_id="analyze", direction="compression",
+                      shaft_speed=float(v_point), converged=True, iterations=0,
+                      model_version=opt.MODEL_VERSION,
+                      mesh_level=f"{req.grid_points}").as_dict(),
                   model_version=opt.MODEL_VERSION,
                   model_capabilities=dict(opt.MODEL_CAPABILITIES),
                   h_port_m=res.h_port, v_port_mps=res.v_port,
@@ -608,6 +614,13 @@ def iterate(req) -> dict[str, Any]:
                   F_load_N=fin.F_load_N,
                   F_pressure_chambers_N=fin.F_pressure_chambers_N,
                   F_damper_model=fin.F_damper_model,
+                  standard_result=rr.from_flow_result(
+                      fin, case_id="iterate", direction="compression",
+                      shaft_speed=float(par.v_mps),
+                      converged=bool(pt["converged"]),
+                      iterations=int(pt["iterations"]),
+                      model_version=opt.MODEL_VERSION,
+                      mesh_level=f"{par.n_radial}x{spec.n_theta_eff()}").as_dict(),
                   kernel=spec.kernel,
                   model_version=opt.MODEL_VERSION,
                   model_capabilities=dict(opt.MODEL_CAPABILITIES),

@@ -448,6 +448,9 @@ class FlowResult:
     force_model: str = "dp_effective"
     F_pressure_chambers_N: float = 0.0
     F_damper_model: float = 0.0      # 当前 force_model 下的 F_damper
+    # ---- 边界压力（表压，非腔室动态模型；供标准输出/调试）----
+    p_compression_Pa: float = 0.0
+    p_rebound_Pa: float = 0.0
 
     def summary(self) -> str:
         s = (f"Q = {self.Q_m3s*1e3:.4f} L/s | v = {self.v_mps:.3f} m/s | "
@@ -714,6 +717,12 @@ def solve_point(Q_m3s: float, piston: PistonSpec, fluid: FluidSpec,
         F_damper = F_pressure_chambers
     else:
         F_damper = dp_total * A_force
+    if str(direction).lower() == "rebound":
+        p_compression = p_back
+        p_rebound = p_up
+    else:
+        p_compression = p_up
+        p_rebound = p_back
 
     # ---- 诊断 ----
     Re = float(fluid.rho * u[0] * h[0] / mu) if mu > 0 else 0.0
@@ -749,7 +758,9 @@ def solve_point(Q_m3s: float, piston: PistonSpec, fluid: FluidSpec,
         load_area_m2=load_area, load_start_radius_m=r_load_start,
         F_load_N=F_load, force_model=phys.force_model,
         F_pressure_chambers_N=F_pressure_chambers,
-        F_damper_model=F_damper)
+        F_damper_model=F_damper,
+        p_compression_Pa=p_compression,
+        p_rebound_Pa=p_rebound)
 
 
 def solve_curve(velocities_mps: Sequence[float], piston: PistonSpec,

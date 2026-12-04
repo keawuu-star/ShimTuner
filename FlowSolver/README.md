@@ -271,11 +271,38 @@ tol_um, max_iter, relax_step_um, nl, n_radial, n_theta, window_load, window_cont
   "charts": {"convergence": {...}, "pressure": {...}, "deflection": {...}},
   "report": {"kpis": [...], "warnings": [...], "lines": [...]},
   "meta": {"converged": true, "iterations": 13, "residual_um": 1.17,
-           "history": [...], "F_damper": 193.5}
+           "history": [...], "F_damper": 193.5,
+           "standard_result": {"case_id": "iterate", "shaft_speed": 0.15,
+                               "damping_force": 193.5, "converged": true}}
 }
 ```
 
 默认演示（3 片 18/42、18/36、18/30，v=0.15 m/s；**第 1 片贴活塞，油压作用其底面**）约 10 次迭代收敛，残差 ~1 µm，单点约 0.2 s。
+
+### 标准结果输出（ReSTACKOR §10）
+
+`/api/analyze` 与 `/api/iterate` 的 `meta.standard_result` 已按
+[`RESTACKOR_SHIM_DAMPING_MODEL.md`](../RESTACKOR_SHIM_DAMPING_MODEL.md) §10.1
+输出一行规范字段：`case_id, stroke_direction, shaft_speed, pressure_drop,
+damping_force, damping_coefficient, stack_force, port_edge_lift, area_closed,
+area_current, area_wide_open, volume_flow, pressure_compression,
+pressure_rebound, pressure_reservoir, liquid_fraction, converged, iterations`
+以及 `model_version/calibration_id/mesh_level/cavitating/extrapolated`。
+
+命令行/标定脚本可直接转 CSV：
+
+```python
+from restackor_result import from_flow_result, write_csv
+row = from_flow_result(res, case_id="abs1_comp_closed",
+                       direction="compression", shaft_speed=0.4,
+                       converged=True, iterations=11,
+                       model_version="flow-fsi-v1.5", mesh_level="24x12")
+write_csv([row], "result.csv")
+```
+
+`area_closed/area_wide_open` 目前留空（单次求解只算当前 clicker 状态）；
+`pressure_compression/rebound` 是求解器边界压力，不是腔室动态压力；
+`liquid_fraction` 在启用空化模型前为 1。
 
 ### 物理模型口径（P0，可选）
 

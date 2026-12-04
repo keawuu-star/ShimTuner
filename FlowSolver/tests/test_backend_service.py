@@ -111,6 +111,12 @@ class IterateTest(unittest.TestCase):
         self.assertTrue(meta["converged"])
         self.assertLessEqual(meta["iterations"], 25)
         self.assertGreater(meta["F_damper"], 0.0)
+        row = meta["standard_result"]
+        self.assertEqual(row["case_id"], "iterate")
+        self.assertEqual(row["stroke_direction"], "compression")
+        self.assertAlmostEqual(row["shaft_speed"], 0.15, places=6)
+        self.assertAlmostEqual(row["damping_force"], meta["F_damper"], places=3)
+        self.assertEqual(row["converged"], True)
         for key in ("convergence", "pressure", "deflection"):
             self.assertIn(key, out["charts"])
         json.dumps(out)
