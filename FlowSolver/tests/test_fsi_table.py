@@ -5,7 +5,9 @@ import unittest
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
+import numpy as np  # noqa: E402
 import fsi_table as ft  # noqa: E402
+import transient_chamber as tc  # noqa: E402
 
 
 class TestFlowTable(unittest.TestCase):
@@ -36,6 +38,17 @@ class TestFlowTable(unittest.TestCase):
     def test_rejects_length_mismatch(self):
         with self.assertRaises(ValueError):
             ft.FlowTable([0.0, 1e-4], [0.0])
+
+
+    def test_table_callback_drives_transient_loop(self):
+        tab = ft.FlowTable([0.0, 1.0e-4, 2.0e-4],
+                           [0.0, 0.2e6, 0.4e6])
+        r = tc.simulate(tc.TransientSpec(), 
+                        lambda t: 0.2 * np.sin(2.0 * np.pi * t),
+                        tab.valve_flow(), 0.5, dt_s=5e-4)
+        self.assertGreater(max(r.F_dynamic_N), 0.0)
+        self.assertLess(min(r.F_dynamic_N), 0.0)
+        self.assertGreater(r.p2_Pa.max(), r.p2_Pa.min())
 
 
 if __name__ == "__main__":
