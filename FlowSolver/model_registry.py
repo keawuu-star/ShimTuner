@@ -17,7 +17,7 @@ from dataclasses import asdict, dataclass, field
 from typing import Any, Iterable
 
 CATALOG_VERSION = "1.0"
-MODEL_VERSION = "flow-fsi-v1.4"
+MODEL_VERSION = "flow-fsi-v1.5"
 
 CATEGORY_ORDER = ("load", "flow", "force", "kernel")
 CATEGORY_LABELS = {

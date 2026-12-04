@@ -29,13 +29,16 @@ import coupling as cp
 import execution as ex
 
 
-MODEL_VERSION = "flow-fsi-v1.4"
+MODEL_VERSION = "flow-fsi-v1.5"
 RESULT_SCHEMA = "shimtuner-optimization-result/1"
 MODEL_CAPABILITIES = {
     "layered_contact": True,
     "layered_von_karman": True,
     "window_load": True,
     "bypass_ports": True,
+    "parallel_branches": True,
+    "chamber_pressure_network": False,
+    "laminar_leakage": False,
     "effective_flow_area": True,
     "flow_area_model": "min_normal",
     "physics_model_switch": True,

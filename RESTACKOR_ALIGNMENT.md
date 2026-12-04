@@ -45,7 +45,7 @@
 ## 当前模型能力快照
 
 ```text
-model_version      = flow-fsi-v1.4
+model_version      = flow-fsi-v1.5
 model_level        = level2-partial
 effective_flow_area= true（min_normal：outer + side；paper_perimeter：整圈外缘周向积分；inner 可选）
 physics_model_switch = true（legacy_full_land / paper_annulus / ports / port_ring；
@@ -53,6 +53,8 @@ physics_model_switch = true（legacy_full_land / paper_annulus / ports / port_ri
                         dp_effective / paper_chambers；默认 legacy）
 direction_dependent_cd = true（C_d 与 C_d_rebound 分开；默认相等以保持旧行为）
 fixed_additional_orifice = true（PistonSpec.fixed_orifice_area_mm2，与针阀并联）
+parallel_branches        = true（needle/fixed/clicker/leak 分项面积与流量；clicker/leak 默认 0）
+chamber_pressure_network = false（下一阶段）
 external_calibration = true（`calibration.py`：训练/留出分离，5 参数标定，输出 calibration.json）
 model_registry     = true（`model_registry.py` 单一清单；`GET /api/models`；CLI --check）
 model_lab          = true（桌面“模型实验台”：多口径同工况对比/应用）
@@ -105,5 +107,6 @@ A_eff = min(A_outer, A_side)，其中 A_outer 为外缘弧长×间隙，A_side �
 | 2026-12-04 | `fdbe3cf` | 新增 `port_ring` 载荷口径（r_port 等面积环）与 UI/runner 开关 | 83+22 测试；用户 3 窗口 F–v 与论文 6 工况 30 点 ×3 口径 | 载荷形状对照能力；默认仍 legacy，ports 保持推荐 |
 | 2026-12-04 | 待提交 | 新增 `model_registry.py`、`GET /api/models`、`kernel` 请求字段、桌面“模型实验台” | 90+22 测试；smoke / smoke:models | §10 模型目录与接口能力增强；默认行为不变 |
 | 2026-12-04 | 待提交 | 方向相关 `C_d`、固定附加孔 Q2、P1 外部标定/留出验证、`model_version=flow-fsi-v1.4` | 93+22 测试；calibration 训练/留出 8.80/8.83%；全 30 点 9.83%（12×8）/10.07%（24×12 冷启动） | §7.4/7.5/7.7/§18 标定与并联支路对齐；默认 legacy 不变 |
+| 2026-12-04 | 待提交 | P2 并联支路分项（needle/fixed/clicker/leak）与 `FlowResult` 分项流量、`model_version=flow-fsi-v1.5` | 97+22 测试；默认 legacy F=2917.3 N 不变 | §7.6 多支路记账对齐；腔室/气室/层流泄漏仍未实现 |
 
 > 下一次实现完成后，请在此表追加一行，并更新上方受影响章节、能力快照和验证证据。

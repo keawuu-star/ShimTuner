@@ -398,6 +398,22 @@ python FlowSolver/paper_validation.py --model paper \
 > 方向相关 `C_d` 与固定附加孔 Q2 都符合论文 Eq.1–2 的并联支路框架；下一步应补腔室/气室/
 > 泄漏网络，而不是继续增加纯拟合参数。
 
+### P2 并联支路分解（可选，默认全 0）
+
+`PistonSpec` 现在把并联支路拆成四个独立面积，输出不再只给一个总和：
+
+| 字段 | 含义 |
+|---|---|
+| `bypass_d_mm` / `bypass_n` | 可调针阀（可变孔 Q3） |
+| `fixed_orifice_area_mm2` | 固定附加孔 Q2 |
+| `clicker_area_mm2` | clicker / 单向阀等效面积 |
+| `leak_area_mm2` | 泄漏等效面积（孔口近似） |
+
+`area_bypass_m2()` 为四者之和；`solve_split` 按面积比例把 `Q_bypass` 拆到
+`Q_needle/Q_fixed/Q_clicker/Q_leak`，并输出对应 `A_*`、`FlowResult` 字段。默认后两项为 0，
+因此 legacy 结果不变。API 的 `PistonInput` 已暴露这两个字段；这是 Level 2 的支路记账，
+真正的腔室压力网络、层流泄漏与 Fshaft 仍在 P2 后续。
+
 ### 窗口分布载荷（v2，可选）
 
 `iterate.window_load=true` 时，阀片载荷由"环向均布"改为**连续分布函数**（不是阶跃掩膜）：
