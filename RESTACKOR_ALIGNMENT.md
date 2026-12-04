@@ -112,5 +112,5 @@ A_eff = min(A_outer, A_side)，其中 A_outer 为外缘弧长×间隙，A_side �
 | 2026-12-04 | `a99559a` | P2 并联支路分项（needle/fixed/clicker/leak）与 `FlowResult` 分项流量、`model_version=flow-fsi-v1.5` | 97+22 测试；默认 legacy F=2917.3 N 不变 | §7.6 多支路记账对齐；腔室/气室/层流泄漏仍未实现 |
 | 2026-12-04 | `b92d235` | 开阀压缩流量系数 `C_d_open`（abs1/abs2 独立）与 7 参数再标定 | 98+22 测试；训练/留出/全 30 点 6.54/6.40/6.39%（12×8），24×12 冷启动 7.65%；默认 legacy 不变 | §7.4/7.5 开阀状态与 Cd 标定细化；Abs1 压缩开 22.22%→14.65% |
 
-| 2026-12-04 | 待提交 | 标准结果 schema/CSV（`restackor_result.py`）与 `/api/*` `meta.standard_result` | 103+22 测试；默认 legacy 输出不变 | §10/§16/§18 输出标准与版本字段对齐；腔室动态压力/空化/输入哈希仍未实现 |
+| 2026-12-04 | `8d37ac3` | 标准结果 schema/CSV（`restackor_result.py`）与 `/api/*` `meta.standard_result` | 103+22 测试；默认 legacy 输出不变 | §10/§16/§18 输出标准与版本字段对齐；腔室动态压力/空化/输入哈希仍未实现 |
 > 下一次实现完成后，请在此表追加一行，并更新上方受影响章节、能力快照和验证证据。
