@@ -22,7 +22,7 @@ import fsi_table as ft
 import transient_chamber as tc
 
 ROOT = Path(__file__).resolve().parent.parent
-A_EFF_M2 = {1: 1276.27e-6, 2: 1135.9e-6}
+ABS_GEOM = {1: (45.0, 20.0), 2: (40.0, 12.4)}
 
 
 def load_rows(path: Path) -> dict[str, list[dict]]:
@@ -36,15 +36,20 @@ def load_rows(path: Path) -> dict[str, list[dict]]:
 
 
 def run_case(name: str, rows: list[dict], freq_hz: float = 2.0,
-             t_end_s: float = 0.25, dt_s: float = 1e-3) -> dict:
+             t_end_s: float = 0.1, dt_s: float = 1e-3) -> dict:
     ab = 1 if name.startswith("abs1") else 2
-    q = [float(r["v_mps"]) * A_EFF_M2[ab] for r in rows]
+    d_p, d_rod = ABS_GEOM[ab]
+    a_p = math.pi / 4.0 * d_p ** 2 * 1e-6
+    a_eff = math.pi / 4.0 * (d_p ** 2 - d_rod ** 2) * 1e-6
+    q = [float(r["v_mps"]) * a_eff for r in rows]
     dp = [float(r["dp_MPa"]) * 1.0e6 for r in rows]
     table = ft.FlowTable(q, dp)
     v_amp = max(float(r["v_mps"]) for r in rows)
+    spec = tc.TransientSpec(S1_mm2=a_eff * 1e6, S2_mm2=a_p * 1e6,
+                            S3_mm2=a_p * 1e6)
     sim = tc.simulate(
-        tc.TransientSpec(),
-        lambda t: v_amp * math.sin(2.0 * math.pi * freq_hz * t),
+        spec,
+        lambda t: v_amp * math.cos(2.0 * math.pi * freq_hz * t),
         table.valve_flow(), t_end_s, dt_s=dt_s)
     f = np.asarray(sim.F_dynamic_N)
     exp = max(float(r["F_exp_N"]) for r in rows)
