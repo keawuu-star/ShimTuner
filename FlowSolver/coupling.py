@@ -17,6 +17,7 @@
 """
 from __future__ import annotations
 
+import math
 import os
 import sys
 import time
@@ -134,8 +135,16 @@ def sector_plan(piston, spec: IterationSpec):
     条件：n_theta_eff 能被窗口数 N 整除，且每扇区 ≥3 个周向单元。
     """
     n_theta = spec.n_theta_eff()
+    n_ports = int(piston.n_ports)
+    # 端口扇区载荷是离散的：每扇区至少要有 ~3 个节点落在窗口角宽内，
+    # 否则窄窗口（论文回弹 23°）会在粗网格上整片漏载，导致阀片不受力。
+    if getattr(getattr(spec, "physics", None), "load_model", "") == "ports":
+        arc = max(float(piston.port_arc_deg()), 1e-6)
+        need = int(math.ceil(1080.0 / arc))  # 每窗口 3 个 10° 等效节点
+        need = max(3 * n_ports, need)
+        need = int(math.ceil(need / n_ports)) * n_ports
+        n_theta = max(n_theta, need)
     if getattr(spec, "sector_reduction", True):
-        n_ports = int(piston.n_ports)
         if (n_ports >= 2 and n_theta % n_ports == 0
                 and n_theta // n_ports >= 3):
             return n_ports, n_theta // n_ports
@@ -297,6 +306,32 @@ def _stack_w(stack: LayeredStack) -> np.ndarray:
     return np.array([stack.w_matrix(li)[i].mean() for i in range(stack.n_r)])
 
 
+def _stack_outer_area(stack: LayeredStack, piston, h_deck_m: float,
+                      w_fallback: np.ndarray | None = None) -> float:
+    """整圈外缘节流面积 A = ∫₀^{2π} h(r_out, θ)·r_out dθ.
+
+    窗口几何只决定载荷从哪几个扇区进入；油液穿过阀片后沿阀片与
+    活塞之间的整圈外缘间隙流出，因此这里必须对周向挠度分布积分，
+    不能只取某个窗口的侧边面积，也不能只取一个周向平均标量。
+    """
+    li = int(getattr(stack, "load_layer", 0))
+    u = getattr(stack, "u", None)
+    if u is None:
+        # 第一次迭代尚未求解：用轴向初值/上一轮 w 的轴对称近似。
+        if w_fallback is not None:
+            w_out = float(np.asarray(w_fallback, dtype=float)[-1])
+        else:
+            w_out = 0.0
+        h_out = max(float(h_deck_m) - w_out, 0.0)
+        return 2.0 * math.pi * piston.r_outer_m() * h_out
+    w2 = np.asarray(stack.w_matrix(li), dtype=float)  # (n_r, n_theta)
+    if w2.ndim != 2 or w2.shape[1] < 1:
+        return float("nan")
+    h_out = np.maximum(float(h_deck_m) - w2[-1, :], 0.0)
+    dtheta = 2.0 * math.pi / w2.shape[1]
+    return float(piston.r_outer_m() * np.sum(h_out) * dtheta)
+
+
 def iterate_point(v_mps: float, piston, fluid, stack: LayeredStack,
                   spec: IterationSpec, w0: np.ndarray | None = None,
                   direction: str = "compression") -> dict:
@@ -313,10 +348,34 @@ def iterate_point(v_mps: float, piston, fluid, stack: LayeredStack,
     hist: list[dict] = []
     converged = False
     res = None
+    outer_area_prev = None
+    paper_perimeter = (
+        getattr(getattr(spec, "physics", None), "flow_area_model", None)
+        == "paper_perimeter"
+    )
+    # 首轮还没有挠度场：用 0.15 mm 的等效开度给整圈外缘面积一个物理起点，
+    # 避免从 h_deck 直接起算导致面积过小、压力爆表、随后两周期振荡。
+    area_seed = 2.0 * math.pi * piston.r_outer_m() * 0.15e-3
     t0 = time.perf_counter()
 
     for it in range(1, spec.max_iter + 1):
-        gap = cf.ArrayGap(r_shim, -w, h_deck_m=piston.h_deck_m())
+        area_raw = _stack_outer_area(stack, piston, piston.h_deck_m(),
+                                     w_fallback=w)
+        if paper_perimeter:
+            if outer_area_prev is None:
+                outer_area = max(float(area_raw), area_seed)
+            else:
+                # 固定点反馈阻尼：外缘自由边局部挠度对面积很敏感，直接代入
+                # 会在“面积小→压力大→外缘翘起→面积大→压力小”间振荡。
+                beta = 0.25
+                target = float(np.clip(area_raw,
+                                       0.25 * outer_area_prev,
+                                       4.0 * outer_area_prev))
+                outer_area = outer_area_prev + beta * (target - outer_area_prev)
+        else:
+            outer_area = area_raw
+        gap = cf.ArrayGap(r_shim, -w, h_deck_m=piston.h_deck_m(),
+                          outer_area_m2=outer_area)
         # 常通孔并联：总流量按压力自动拆分（常通孔几何固定、不随 w 变化）
         res = cf.solve_split(
             Q, piston, fluid, gap, n_grid=spec.grid,
@@ -357,13 +416,22 @@ def iterate_point(v_mps: float, piston, fluid, stack: LayeredStack,
                          h_port_um=res.h_port * 1e6,
                          w_tip_um=float(w[-1]) * 1e6,
                          Q_bypass_m3s=res.Q_bypass_m3s,
+                         outer_area_mm2=outer_area * 1e6,
                          _d_m=d))
+        if paper_perimeter:
+            outer_area_prev = outer_area
         if d < spec.tol_um * 1e-6:
             converged = True
             break
 
-    # 用收敛后的 w 再算一次流场作为最终结果
-    gap = cf.ArrayGap(r_shim, -w, h_deck_m=piston.h_deck_m())
+    # 用收敛后的 w 再算一次流场作为最终结果；paper_perimeter 用最后一次
+    # 经过阻尼的面积，避免最终一步又跳回未阻尼值导致结果与历史不一致。
+    outer_area = _stack_outer_area(stack, piston, piston.h_deck_m(),
+                                   w_fallback=w)
+    if paper_perimeter and outer_area_prev is not None:
+        outer_area = outer_area_prev
+    gap = cf.ArrayGap(r_shim, -w, h_deck_m=piston.h_deck_m(),
+                      outer_area_m2=outer_area)
     fin = cf.solve_split(
         Q, piston, fluid, gap, n_grid=spec.grid,
         C_d=spec.C_d, C_f=spec.C_f, force_area_m2=A_force,

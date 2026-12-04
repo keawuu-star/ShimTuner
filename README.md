@@ -100,7 +100,7 @@ python -m unittest discover -s tests -v # 后端回归 15 项
 * 油液黏度：支持工作温度 T + KV40/KV100/VI（ASTM D341 外推 ν(T)、ASTM D2270 校验 VI）；
   未启用时仍用手动 cSt，后端/桌面端/CLI 均已接入。
 * **阀片物理口径（P0，可选）**：FlowSolver 新增 `load_model`（legacy 全环带 / paper 等效环 /
-  ports 窗口扇区）、`flow_area_model`（min_normal / curtain / paper 整圈外缘）、
+  ports 窗口扇区）、`flow_area_model`（min_normal / curtain / paper 整圈外缘周向积分）、
   `force_model`（Δp·A_force / 论文有效面积），默认全部 legacy 保持旧结果；
   `paper_validation.py` 提供论文 6 工况 30 点外部验证。详见
   [`FlowSolver/README.md`](FlowSolver/README.md) 与

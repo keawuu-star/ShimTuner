@@ -131,14 +131,18 @@ class PhysicsModelTests(unittest.TestCase):
         self.assertEqual(out["meta"]["force_model"], "paper_chambers")
         self.assertGreater(out["meta"]["F_damper"], 500.0)
         self.assertLess(out["meta"]["F_damper"], 900.0)
-        self.assertTrue(any("内径" in w for w in out["report"]["warnings"]))
+        # 阀片内径由活塞安装位/紧固螺栓决定，可以小于杆径；不得再报“无法套装”。
+        self.assertFalse(any("内径" in w or "杆径" in w
+                             for w in out["report"]["warnings"]))
 
         # 真实 3 窗口推荐组合：只压窗口、整圈外缘出流、论文有效面积。
         req.iterate.load_model = "ports"
         out2 = service.iterate(req)
         self.assertTrue(out2["meta"]["converged"])
         self.assertEqual(out2["meta"]["load_model"], "ports")
-        self.assertAlmostEqual(out2["meta"]["F_damper"], 861.0, delta=20.0)
+        # 3 窗口扇区 + 整圈外缘挠度积分；12×12 网格下约 713 N，
+        # 24×12 网格下约 737 N。这里用服务默认网格，允许网格敏感度。
+        self.assertAlmostEqual(out2["meta"]["F_damper"], 712.7, delta=25.0)
 
     def test_api_accepts_physics(self):
         from backend.schemas import IterateParams, PhysicsInput

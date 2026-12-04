@@ -1,42 +1,42 @@
 {
   "abs1_comp_closed": {
-    "MAPE": 6.93,
-    "peak_err_pct": -2.01,
-    "low_err_pct": -16.7,
+    "MAPE": 36.01,
+    "peak_err_pct": 50.89,
+    "low_err_pct": 5.54,
     "points": 5
   },
   "abs1_comp_open": {
-    "MAPE": 21.1,
-    "peak_err_pct": 7.06,
-    "low_err_pct": 44.66,
+    "MAPE": 61.25,
+    "peak_err_pct": 60.31,
+    "low_err_pct": 54.46,
     "points": 5
   },
   "abs1_reb_closed": {
-    "MAPE": 26.2,
-    "peak_err_pct": -27.55,
-    "low_err_pct": -24.69,
+    "MAPE": 30.78,
+    "peak_err_pct": -31.69,
+    "low_err_pct": -29.54,
     "points": 5
   },
   "abs1_reb_open": {
-    "MAPE": 16.67,
-    "peak_err_pct": -13.54,
-    "low_err_pct": -20.82,
+    "MAPE": 21.01,
+    "peak_err_pct": -18.34,
+    "low_err_pct": -23.75,
     "points": 5
   },
   "abs2_comp_open": {
-    "MAPE": 33.68,
-    "peak_err_pct": -29.95,
-    "low_err_pct": -40.03,
+    "MAPE": 13.48,
+    "peak_err_pct": 4.26,
+    "low_err_pct": -37.92,
     "points": 5
   },
   "abs2_reb_open": {
-    "MAPE": 20.6,
-    "peak_err_pct": -10.27,
-    "low_err_pct": -44.63,
+    "MAPE": 24.41,
+    "peak_err_pct": -15.52,
+    "low_err_pct": -45.72,
     "points": 5
   },
   "_overall": {
-    "MAPE": 20.86,
-    "RMSE_N": 268.33
+    "MAPE": 31.16,
+    "RMSE_N": 346.11
   }
 }

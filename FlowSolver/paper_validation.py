@@ -46,30 +46,32 @@ EXP = {
                        (0.30, 1798), (0.40, 2360)]),
 }
 
-# 论文 Table 1/2 + Fig.8/9 的等效窗口（报告第 3.3 节）
+# 论文 Table 1/2 + 照片：压缩侧为 3 个大窗口，回弹侧按同一活塞的 3 个窗口缩放。
+# 窗口几何只决定“载荷从哪几个扇区进入”；出流面积由整圈外缘挠度分布积分，
+# 不能再用 6 个等效窗口或窗口侧边面积。
 CASES = {
-    "abs1_comp_closed": dict(absorber=1, n=6, r_in=12.0, r_out=18.65,
-                             w=8.1, layers=[(19.0, 0.30)] * 5
+    "abs1_comp_closed": dict(absorber=1, n=3, r_in=12.0, r_out=18.65,
+                             w=16.3158, layers=[(19.0, 0.30)] * 5
                              + [(15.0, 0.30), (13.0, 0.30)]),
-    "abs1_comp_open": dict(absorber=1, n=6, r_in=12.0, r_out=18.65,
-                           w=8.1, layers=[(19.0, 0.30)] * 5
+    "abs1_comp_open": dict(absorber=1, n=3, r_in=12.0, r_out=18.65,
+                           w=16.3158, layers=[(19.0, 0.30)] * 5
                            + [(15.0, 0.30), (13.0, 0.30)]),
-    "abs1_reb_closed": dict(absorber=1, n=6, r_in=11.0, r_out=16.95,
-                            w=2.84, layers=[(17.0, 0.30)] * 3
+    "abs1_reb_closed": dict(absorber=1, n=3, r_in=11.0, r_out=16.95,
+                            w=5.7367, layers=[(17.0, 0.30)] * 3
                             + [(15.0, 0.30), (12.5, 0.30)]),
-    "abs1_reb_open": dict(absorber=1, n=6, r_in=11.0, r_out=16.95,
-                          w=2.84, layers=[(17.0, 0.30)] * 3
+    "abs1_reb_open": dict(absorber=1, n=3, r_in=11.0, r_out=16.95,
+                          w=5.7367, layers=[(17.0, 0.30)] * 3
                           + [(15.0, 0.30), (12.5, 0.30)]),
-    "abs2_comp_open": dict(absorber=2, n=6, r_in=10.5, r_out=16.45,
-                           w=6.59, layers=[(17.0, 0.30), (15.0, 0.30),
-                                           (12.5, 0.30), (11.0, 0.30),
-                                           (9.0, 0.30), (7.5, 0.30),
-                                           (7.5, 0.30)]),
-    "abs2_reb_open": dict(absorber=2, n=6, r_in=9.5, r_out=14.75,
-                          w=2.29, layers=[(15.0, 0.30), (15.0, 0.30),
-                                          (13.75, 0.30), (11.0, 0.30),
-                                          (9.0, 0.30), (8.5, 0.30),
-                                          (8.5, 0.30)]),
+    "abs2_comp_open": dict(absorber=2, n=3, r_in=10.5, r_out=16.45,
+                           w=13.2885, layers=[(17.0, 0.30), (15.0, 0.30),
+                                              (12.5, 0.30), (11.0, 0.30),
+                                              (9.0, 0.30), (7.5, 0.30),
+                                              (7.5, 0.30)]),
+    "abs2_reb_open": dict(absorber=2, n=3, r_in=9.5, r_out=14.75,
+                          w=4.6222, layers=[(15.0, 0.30), (15.0, 0.30),
+                                            (13.75, 0.30), (11.0, 0.30),
+                                            (9.0, 0.30), (8.5, 0.30),
+                                            (8.5, 0.30)]),
 }
 
 ABS = {1: dict(D=45.0, rod=20.0, b=8.4), 2: dict(D=40.0, rod=12.4, b=7.0)}
@@ -113,8 +115,10 @@ def run(model: str, n_radial: int, n_theta: int, deck: float):
         if model == "legacy":
             physics = cf.PhysicsModelSpec(flow_area_model="min_normal")
         elif model == "paper":
+            # 论文真实口径：3 个窗口承压；油从整圈外缘间隙流出；
+            # 阻尼力用活塞有效面积（压缩 Ap / 回弹 Aeff）。
             physics = cf.PhysicsModelSpec(
-                load_model="paper_annulus", flow_area_model="paper_perimeter",
+                load_model="ports", flow_area_model="paper_perimeter",
                 force_model="paper_chambers", compression_area_mm2=area,
                 rebound_area_mm2=area)
         else:

@@ -40,14 +40,14 @@
 | §14 | 项目迁移清单 | 部分 | 输入/输出/模型版本部分具备 | 模型/标定/验证清单未全部闭环 |
 | §15 | Level 1/2/3 分级 | Level 2 partial | 有结构 FEA + 液压网络 + 逆推 | 未达到 Level 3；需继续补物理机制 |
 | §16 | model.json / result.csv / calibration.json / validation.json | 部分 | 项目 JSON、优化结果 JSON/CSV、示例目标 | 缺独立 calibration/validation 文件与完整 result schema |
-| §18 | model/solver/calibration/schema 版本 | 部分 | `MODEL_VERSION=flow-fsi-v1.2`；有校准系数记录 | schema 版本、输入哈希、标定版本未统一输出 |
+| §18 | model/solver/calibration/schema 版本 | 部分 | `MODEL_VERSION=flow-fsi-v1.3`；有校准系数记录 | schema 版本、输入哈希、标定版本未统一输出 |
 
 ## 当前模型能力快照
 
 ```text
 model_version      = flow-fsi-v1.3
 model_level        = level2-partial
-effective_flow_area= true（min_normal：outer + side；inner 可选）
+effective_flow_area= true（min_normal：outer + side；paper_perimeter：整圈外缘周向积分；inner 可选）
 physics_model_switch = true（legacy_full_land / paper_annulus / ports；
                         min_normal / curtain / paper_perimeter；
                         dp_effective / paper_chambers；默认 legacy）
@@ -72,8 +72,8 @@ A_eff = min(A_outer, A_side)，其中 A_outer 为外缘弧长×间隙，A_side �
 - DeflectionSolver：22 项测试通过；
 - `channel_flow.py` 自检通过；Electron `--smoke-test` / `--smoke-iterate` 通过；
 - `npm run smoke:optimize` 通过：归一化 RMSE 1.82%，带外 0/6；
-- `paper_validation.py --model legacy`：30 点整体 MAPE 20.86%，Abs1 压缩闭 6.93%；
-- `paper_validation.py --model paper`：30 点整体 MAPE 36.54%，Abs1 压缩闭 14.58%；
+- `paper_validation.py --model legacy`：3 窗口 30 点整体 MAPE 31.16%，Abs1 压缩闭 36.01%；
+- `paper_validation.py --model paper`：3 窗口 30 点整体 MAPE 36.30%，Abs1 压缩闭 12.57%；
 - 当前演示工况生效截面为 `side`：A_flow≈7.32 mm²；
 - 轴对称快路径 vs 2D 16×12 最大力差 ≤0.65%，标定系数 vK 1.0730。
 
@@ -92,6 +92,6 @@ A_eff = min(A_outer, A_side)，其中 A_outer 为外缘弧长×间隙，A_side �
 | 2026-12-01 | `948d0d1` | 纳入 ReStackor 建模标准文档 | — | 建立跟踪基线 |
 | 2026-12-01 | `c4bc326` | codex：v–F 反推、轴对称快路径、后台任务、UI | 75+22 测试、smoke:optimize | §7.1/7.2/7.7 部分推进；逆推能力建立 |
 | 2026-12-01 | `ef333f7` | 最小法向有效面积 outer/side；Fstack/Fshaft 字段；level2-partial 能力 | 75+22 测试、smoke:optimize | §7.5 从“未实现”提升为“部分”；§7.7 部分 |
-| 2026-12-04 | 待提交 | 可切换物理口径（载荷/流通/力）、API/UI、论文 runner、内径警告 | 82+22 测试；smoke single/iterate；论文 30 点 ×2 口径 | §7.4/7.5/7.7 对照能力增强；默认行为不变 |
+| 2026-12-04 | 待提交 | 可切换物理口径（载荷/流通/力）、API/UI、论文 runner、内径不再误报 | 82+22 测试；smoke single/iterate；论文 30 点 ×2 口径；整圈外缘周向积分 | §7.4/7.5/7.7 对照能力增强；默认行为不变 |
 
 > 下一次实现完成后，请在此表追加一行，并更新上方受影响章节、能力快照和验证证据。

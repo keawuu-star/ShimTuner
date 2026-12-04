@@ -37,7 +37,7 @@ class PhysicsModelSpec:
       * ports:           仅 N 个实际窗口扇区（径向 r_inner→r_curtain）
     flow_area_model:
       * min_normal / curtain: 旧口径
-      * paper_perimeter: A1=2π·a1·h(a1)（论文 Eq.17）
+      * paper_perimeter: 整圈外缘周向挠度积分 A=r_out·Σh(θ)·Δθ（论文 Eq.17 的离散化）
     force_model:
       * dp_effective: F=Δp·A_force（旧行为）
       * paper_chambers: 压缩 F=Δp·A_p，回弹 F=Δp·A_eff

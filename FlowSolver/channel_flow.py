@@ -344,7 +344,8 @@ class ArrayGap:
     """
 
     def __init__(self, r_m: Sequence[float], w_m: Sequence[float],
-                 h_deck_m: float = 0.0):
+                 h_deck_m: float = 0.0,
+                 outer_area_m2: float | None = None):
         r = np.asarray(r_m, dtype=float)
         w = np.asarray(w_m, dtype=float)
         if r.ndim != 1 or w.shape != r.shape or r.size < 2:
@@ -352,6 +353,10 @@ class ArrayGap:
         if np.any(np.diff(r) <= 0):
             raise ValueError("r 必须严格递增")
         self.r, self.w, self.h_deck = r, w, float(h_deck_m)
+        # 可选：由二维挠度场沿整圈外缘积分得到的节流面积
+        # A = ∫₀^{2π} h(r_out, θ)·r_out dθ。coupling 在每轮迭代传入。
+        self.outer_area_m2 = (None if outer_area_m2 is None
+                              else float(outer_area_m2))
 
     def __call__(self, r_m: np.ndarray) -> np.ndarray:
         w = np.interp(np.asarray(r_m), self.r, self.w)
@@ -557,10 +562,14 @@ def effective_flow_area(piston: PistonSpec, gap, *,
     A_outer = n * w_out * h_out
     A_side = 2.0 * n * float(_trapz(hs, rs))
     A_inner = n * w_in * h_in
-    # 论文 Eq.17：A1 = 2π·a1·y1，a1 为阀片外半径，y1 为外缘抬升
+    # 论文 Eq.17 的整圈外缘出流：优先用二维挠度场沿周向积分得到的
+    # A = ∫ h(r_out, θ)·r_out dθ；没有二维信息时退化为 2πa1h。
     r_shim_out = piston.r_outer_m()
     h_shim_out = max(float(np.asarray(gap(np.array([r_shim_out]))).ravel()[0]), 0.0)
-    A_paper = 2.0 * math.pi * r_shim_out * h_shim_out
+    A_paper = getattr(gap, "outer_area_m2", None)
+    if A_paper is None or not np.isfinite(A_paper):
+        A_paper = 2.0 * math.pi * r_shim_out * h_shim_out
+    A_paper = max(float(A_paper), 0.0)
     candidates = {"outer": float(A_outer), "side": float(A_side),
                   "inner": float(A_inner), "paper_perimeter": float(A_paper)}
     if model == "curtain":

@@ -287,20 +287,20 @@ tol_um, max_iter, relax_step_um, nl, n_radial, n_theta, window_load, window_cont
 | `load_model` | `legacy_full_land`（默认） | 夹持半径→窗口外缘整个环带承受 `p_up`（旧行为） |
 | | `paper_annulus` | 论文等效环 `r0→a1`，`A_s=π(a1²−r0²)`，`r0=sqrt(a1²−A_s/π)` |
 | | `ports` | 仅 N 个实际窗口扇区承压（周向等张角 + 径向窗口带） |
-| `flow_area_model` | `min_normal`（默认）/ `curtain` / `paper_perimeter` | `paper_perimeter` 为论文 `A1=2πa1h(a1)` |
+| `flow_area_model` | `min_normal`（默认）/ `curtain` / `paper_perimeter` | `paper_perimeter` 为整圈外缘周向挠度积分（`A=r_out·Σh(θ)·Δθ`，不是单点 `2πa1h`） |
 | `force_model` | `dp_effective`（默认） | `F=Δp·A_force`（旧行为） |
 | | `paper_chambers` | 压缩 `F=Δp·A_p`、回弹 `F=Δp·A_eff`（论文 Eq.11 的稳态近似） |
 | `load_start_radius_mm` / `compression_area_mm2` / `rebound_area_mm2` | 可选 | 显式给 `r0` 或 As；缺省由几何反算 |
 
 `/api/analyze` 放在 `physics{...}`；`/api/iterate` 的同名字段直接放在 `iterate{...}`。
 非 legacy 口径下结果 `meta` 会带 `load_area_mm2`、`F_load_N`、`F_pressure_chambers_N`、
-`F_damper_model`，`F_stack` 不再把 `F_load` 与外缘积分重复相加。阀片内径小于杆径/夹持直径时
-只给 warning（夹持区内悬伸不参与变形），不阻断旧项目。
+`F_damper_model`，`F_stack` 不再把 `F_load` 与外缘积分重复相加。阀片内径由活塞安装位/紧固螺栓决定，允许小于杆径，不再告警；
+夹持区内的悬伸由夹持边界约束，不参与外伸段变形。
 
 **真实 3 窗口推荐组合**：`load_model=ports`、`flow_area_model=paper_perimeter`、
-`force_model=paper_chambers`（论文案例 v=0.4 m/s 时 F=861.0 N，论文实验 860 N）。
-其中载荷只压 3 个窗口（300.6 mm²），但油从阀片整圈外缘流出，流通面积用 `2πa1h`；
-`paper_annulus` 只是论文一维力法的等效环近似（同工况 703.5 N），不是真实 3 窗口的载荷形状。
+`force_model=paper_chambers`（用户 3 窗口案例 v=0.4 m/s 时 F≈736.9 N/24×12，论文实验 860 N；12×12 约 712.7 N）。
+其中载荷只压 3 个窗口（300.6 mm²），但油从阀片整圈外缘流出，流通面积按整圈外缘周向挠度积分；
+`paper_annulus` 只是论文一维力法的等效环近似，不是真实 3 窗口的载荷形状。
 
 论文 6 工况 runner：
 
@@ -309,8 +309,8 @@ python FlowSolver/paper_validation.py --model paper --out paper_analysis/validat
 python FlowSolver/paper_validation.py --model legacy --out paper_analysis/validation
 ```
 
-当前结果（24×12、h_deck=0.02、6 个等效窗口）：`legacy` 整体 MAPE 20.86%，Abs1 压缩闭
-6.93%；`paper` 整体 36.54%，Abs1 压缩闭 14.58%。论文模式只解决了“载荷/流通/力”口径一致性，
+当前结果（24×12、h_deck=0.02、3 个等效窗口）：`legacy` 整体 MAPE 31.16%，Abs1 压缩闭
+36.01%；`paper` 整体 36.30%，Abs1 压缩闭 12.57%。论文模式只解决了“载荷/流通/力”口径一致性，
 仍缺腔室压力、真实针阀和完整窗口几何，**不应作为默认产品模型**；默认仍为 legacy。
 
 ### 窗口分布载荷（v2，可选）

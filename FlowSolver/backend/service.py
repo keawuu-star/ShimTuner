@@ -378,14 +378,13 @@ def _layers_mm(req) -> list[tuple[float, float, float]]:
 
 
 def _layer_geom_warnings(layers_mm, piston) -> list[str]:
-    """阀片内径应不小于杆径；否则只是夹持区内的无效悬伸，提示用户核对."""
-    out: list[str] = []
-    rod = float(getattr(piston, "d_rod_mm", 0.0))
-    for i, (d_in, _d_out, _t) in enumerate(layers_mm, 1):
-        if float(d_in) + 1e-9 < rod:
-            out.append(f"第 {i} 片内径 Ø{d_in:g} mm < 杆径 Ø{rod:g} mm，"
-                       "物理上无法套装；夹持区内的悬伸不参与变形，请核对输入")
-    return out
+    """阀片内径由活塞安装位/紧固螺栓决定，不要求 ≥ 杆径.
+
+    活塞杆在活塞安装段通常有专门加工的夹持/紧固结构，阀片内孔
+    可以小于杆径；因此这里不再把“内径 < 杆径”当作异常，只保留
+    结构上真正非法的检查（内径 ≤ 0 或 ≥ 外径由建模层拦截）。
+    """
+    return []
 
 
 def _physics_from(inp) -> cf.PhysicsModelSpec:
