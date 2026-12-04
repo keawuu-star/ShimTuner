@@ -103,7 +103,7 @@ class PhysicsModelTests(unittest.TestCase):
 
     def test_service_iterate_paper_mode(self):
         from backend import service
-        from backend.schemas import (IterateParams, IterateRequest,
+        from backend.schemas import (FluidInput, IterateParams, IterateRequest,
                                      LayerInput, PistonInput)
         layers = ([LayerInput(d_in_mm=12, d_out_mm=38, t_mm=0.3)] * 5
                   + [LayerInput(d_in_mm=12, d_out_mm=30, t_mm=0.3),
@@ -118,6 +118,7 @@ class PhysicsModelTests(unittest.TestCase):
                 clamp_diameter_mm=16.8, deck_height_mm=0.01,
                 shim_outer_diameter_mm=38, bypass_d_mm=2, bypass_n=1,
                 bypass_Cd=0.62),
+            fluid=FluidInput(rho=850, cSt=32),
             iterate=IterateParams(
                 v_mps=0.4, max_iter=30, n_radial=12, n_theta=12,
                 load_model="paper_annulus",
@@ -131,6 +132,13 @@ class PhysicsModelTests(unittest.TestCase):
         self.assertGreater(out["meta"]["F_damper"], 500.0)
         self.assertLess(out["meta"]["F_damper"], 900.0)
         self.assertTrue(any("内径" in w for w in out["report"]["warnings"]))
+
+        # 真实 3 窗口推荐组合：只压窗口、整圈外缘出流、论文有效面积。
+        req.iterate.load_model = "ports"
+        out2 = service.iterate(req)
+        self.assertTrue(out2["meta"]["converged"])
+        self.assertEqual(out2["meta"]["load_model"], "ports")
+        self.assertAlmostEqual(out2["meta"]["F_damper"], 861.0, delta=20.0)
 
     def test_api_accepts_physics(self):
         from backend.schemas import IterateParams, PhysicsInput

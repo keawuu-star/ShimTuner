@@ -297,6 +297,11 @@ tol_um, max_iter, relax_step_um, nl, n_radial, n_theta, window_load, window_cont
 `F_damper_model`，`F_stack` 不再把 `F_load` 与外缘积分重复相加。阀片内径小于杆径/夹持直径时
 只给 warning（夹持区内悬伸不参与变形），不阻断旧项目。
 
+**真实 3 窗口推荐组合**：`load_model=ports`、`flow_area_model=paper_perimeter`、
+`force_model=paper_chambers`（论文案例 v=0.4 m/s 时 F=861.0 N，论文实验 860 N）。
+其中载荷只压 3 个窗口（300.6 mm²），但油从阀片整圈外缘流出，流通面积用 `2πa1h`；
+`paper_annulus` 只是论文一维力法的等效环近似（同工况 703.5 N），不是真实 3 窗口的载荷形状。
+
 论文 6 工况 runner：
 
 ```bash

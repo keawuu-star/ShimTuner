@@ -357,6 +357,9 @@ cd "D:\Desktop\shim stacker"
    `FlowSolver/physics_models.py`（legacy/paper/ports 三口径）；`FlowSolver/tests/test_physics_models.py`；
    `paper_analysis/validation/paper_*.csv/json`。P0 验收仅 Abs1 压缩闭 ≤20%（paper 模式 14.58%），
    其余工况仍未达标，不要把它当默认模型。
+   补充（2026-12-04 晚）：对论文活塞真实 3 窗口，`ports + paper_perimeter + paper_chambers`
+   在 v=0.4 m/s 给出 **861.0 N**（实验 860 N，+0.1%），说明载荷形状、出流面积、力面积三者同时
+   对齐后高速端可闭合；低速端仍偏高 24–35%，需 P1 的预载/腔室/针阀模型。
 2. **P1**：以当前 `load_model/flow_area_model/force_model` 为开关，做 6 工况**训练/验证分离**的联合辨识；
    不要直接改默认值，也不要用 `min_normal` 系数硬拟合论文。
 3. **P1**：把压缩/回弹窗口几何拆开（用户 3 大窗口 vs 论文 6 等效窗口），Abs2 单独标定；补真实针阀 Eq.8。
