@@ -511,13 +511,22 @@ dp2/dt = gamma*p2*S3*v2/(V30-S3*x2)
 每个 RHS 只做插值，不重复分层迭代；代价是表在工作点之间是准静态近似，
 不能替代真正的升程 FSI。
 
-快速瞬态验证：`python FlowSolver/transient_validation.py --cases abs1_comp_closed,...`
-把 `paper_calibrated.csv` 的稳态 `(Q,Δp)` 表转成 `FlowTable`，用 2 Hz
-余弦速度驱动腔室骨架。早期版本对两个减震器共用 `TransientSpec` 的
-`S1/S2/S3`，得到 Abs2 数值刚性；现已按 D/杆径取
-`S1=A_eff, S2=S3=A_p`。修正后短时（0.05–0.1 s）峰值：
-Abs1 压缩闭 746–811 N（实验 860），Abs2 压缩开 708–720 N（实验 830）。
-完整 0.25 s 六工况仍受积分性能限制，早期 982/2906 N 表值作废。
+快速瞬态验证：`python FlowSolver/transient_validation.py` 把
+`paper_calibrated.csv` 的稳态 `(Q,Δp)` 表转成 `FlowTable`，用 2 Hz
+余弦速度驱动腔室骨架，0.3 s、dt=1 ms、BDF 积分。各机型按
+`S1=A_eff, S2=S3=A_p` 初始化。六工况峰值：
+
+| 工况 | 实验 N | 瞬态峰值 N | 偏差 |
+|---|---:|---:|---:|
+| Abs1 压缩闭 | 860 | 746.5 | −13.2% |
+| Abs1 压缩开 | 710 | 597.4 | −15.9% |
+| Abs1 回弹闭 | 2890 | 2554.0 | −11.6% |
+| Abs1 回弹开 | 2050 | 2152.8 | +5.0% |
+| Abs2 压缩开 | 830 | 719.9 | −13.3% |
+| Abs2 回弹开 | 2360 | 2111.7 | −10.5% |
+
+这是峰值量级验证，不是完整滞回环；LSODA 在相同表下会因零压差/换向
+附近刚性而变慢，故验证脚本改用 BDF（`rtol=1e-6, atol=1e-2`）。
 
 
 ### 窗口分布载荷（v2，可选）

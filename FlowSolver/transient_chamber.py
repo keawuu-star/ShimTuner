@@ -60,7 +60,9 @@ class TransientResult:
 
 
 def simulate(spec: TransientSpec, velocity_fn, q_valve_fn,
-             t_end_s: float, dt_s: float = 1e-4) -> TransientResult:
+             t_end_s: float, dt_s: float = 1e-4,
+             method: str = "LSODA", rtol: float = 1e-8,
+             atol: float = 1e-3) -> TransientResult:
     """积分瞬态腔室压力.
 
     velocity_fn(t)->v1 [m/s]，压缩为正；
@@ -108,7 +110,7 @@ def simulate(spec: TransientSpec, velocity_fn, q_valve_fn,
     n = max(int(round(t_end_s / dt_s)) + 1, 2)
     t_eval = np.linspace(0.0, t_end_s, n)
     sol = solve_ivp(rhs, (0.0, t_end_s), [p0, p0], t_eval=t_eval,
-                    method="LSODA", rtol=1e-8, atol=1e-3)
+                    method=method, rtol=rtol, atol=atol)
     if not sol.success:
         raise RuntimeError(f"瞬态积分失败: {sol.message}")
     p1, p2 = sol.y[0], sol.y[1]

@@ -36,7 +36,7 @@ def load_rows(path: Path) -> dict[str, list[dict]]:
 
 
 def run_case(name: str, rows: list[dict], freq_hz: float = 2.0,
-             t_end_s: float = 0.1, dt_s: float = 1e-3) -> dict:
+             t_end_s: float = 0.3, dt_s: float = 1e-3) -> dict:
     ab = 1 if name.startswith("abs1") else 2
     d_p, d_rod = ABS_GEOM[ab]
     a_p = math.pi / 4.0 * d_p ** 2 * 1e-6
@@ -50,7 +50,8 @@ def run_case(name: str, rows: list[dict], freq_hz: float = 2.0,
     sim = tc.simulate(
         spec,
         lambda t: v_amp * math.cos(2.0 * math.pi * freq_hz * t),
-        table.valve_flow(), t_end_s, dt_s=dt_s)
+        table.valve_flow(), t_end_s, dt_s=dt_s,
+        method="BDF", rtol=1e-6, atol=1e-2)
     f = np.asarray(sim.F_dynamic_N)
     exp = max(float(r["F_exp_N"]) for r in rows)
     return dict(case=name, v_amp=v_amp, F_peak_pos=max(f),
