@@ -39,8 +39,8 @@
 | §13 | 常见错误防护 | 部分 | Fstack/Fshaft 已分离；最小面积已有初版 | Yport×perimeter 仍作为外缘候选；clamp/nut、crossover 等错误仍存在 |
 | §14 | 项目迁移清单 | 部分 | 输入/输出/模型版本部分具备 | 模型/标定/验证清单未全部闭环 |
 | §15 | Level 1/2/3 分级 | Level 2 partial | 有结构 FEA + 液压网络 + 逆推 | 未达到 Level 3；需继续补物理机制 |
-| §16 | model.json / result.csv / calibration.json / validation.json | 部分 | 项目 JSON、优化结果 JSON/CSV、calibration.json、`restackor_result.py` 标准 result schema/CSV | 缺独立 validation.json（标定器仍写 metrics JSON）与输入哈希 |
-| §18 | model/solver/calibration/schema 版本 | 已实现（部分） | `MODEL_VERSION=flow-fsi-v1.5`；标准 result schema 含 `schema_version=restackor-result-v1` 与请求 `input_hash` | calibration_id 仍由调用方传入，未从 calibration.json 自动绑定 |
+| §16 | model.json / result.csv / calibration.json / validation.json | 已实现（部分） | 项目 JSON、优化结果 JSON/CSV、`calibration.json` + `validation.json`、`restackor_result.py` 标准 result schema/CSV | model.json 的 schema 版本/输入哈希仍未统一 |
+| §18 | model/solver/calibration/schema 版本 | 已实现（部分） | `MODEL_VERSION=flow-fsi-v1.5`；`schema_version`/`input_hash`；标定输出含 `calibration_id`、`schema_version`、`dataset_id` | 服务层仍未从 calibration.json 自动绑定 calibration_id |
 
 ## 当前模型能力快照
 
@@ -58,6 +58,7 @@ chamber_pressure_network = false（下一阶段）
 external_calibration = true（`calibration.py`：训练/留出分离，7 参数标定，输出 calibration.json）
 model_registry     = true（`model_registry.py` 单一清单；`GET /api/models`；CLI --check）
 standard_result_schema = true（`restackor_result.py`；`meta.standard_result`；CSV 导出；schema_version/input_hash）
+calibration_manifest = true（`calibration.json` + `validation.json`；calibration_id/dataset_id/网格/训练留出）
 model_lab          = true（桌面“模型实验台”：多口径同工况对比/应用）
 solver_kernel_switch = true（layered2d / axisymmetric / auto；默认 layered2d）
 paper_validation_runner = true（Abs1/Abs2 共 6 工况 30 点）
@@ -77,7 +78,7 @@ A_eff = min(A_outer, A_side)，其中 A_outer 为外缘弧长×间隙，A_side �
 
 ## 最近验证证据
 
-- FlowSolver：103 项测试通过（标定、并联支路、开阀 Cd 与标准结果 schema/哈希测试）；
+- FlowSolver：105 项测试通过（标定、并联支路、开阀 Cd、标准结果 schema/哈希与标定元数据测试）；
 - DeflectionSolver：22 项测试通过；
 - `channel_flow.py` 自检通过；Electron `--smoke-test` / `--smoke-iterate` 通过；
 - `restackor_result.py`：标准 result schema/CSV，`/api/analyze`/`/api/iterate` 的 `meta.standard_result` 已接入；
@@ -114,4 +115,5 @@ A_eff = min(A_outer, A_side)，其中 A_outer 为外缘弧长×间隙，A_side �
 
 | 2026-12-04 | `8d37ac3` | 标准结果 schema/CSV（`restackor_result.py`）与 `/api/*` `meta.standard_result` | 103+22 测试；默认 legacy 输出不变 | §10/§16/§18 输出标准与版本字段对齐；腔室动态压力/空化/输入哈希仍未实现 |
 | 2026-12-04 | `45bc374` | 标准结果增加 `schema_version` 与请求 `input_hash`（§18 可追溯性） | 103+22 测试；API meta 输出稳定 | §18 版本/哈希对齐；calibration_id 未自动绑定 |
+| 2026-12-04 | 待提交 | `validation.json` 标准输出、`calibration_id`/`dataset_id`/schema 版本与网格记录 | 105+22 测试；12×8 训练/留出/全量 6.54/6.40/6.39% | §16/§18 标定清单与验证文件对齐；服务层自动绑定待做 |
 > 下一次实现完成后，请在此表追加一行，并更新上方受影响章节、能力快照和验证证据。

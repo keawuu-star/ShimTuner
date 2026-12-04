@@ -26,6 +26,7 @@ from __future__ import annotations
 
 import argparse
 import copy
+import hashlib
 import json
 import math
 import sys
@@ -37,9 +38,31 @@ sys.path.insert(0, str(ROOT / "FlowSolver"))
 sys.path.append(str(ROOT / "DeflectionSolver"))
 
 import paper_validation as pv  # noqa: E402
+import optimization as opt  # noqa: E402
 
 TRAIN_SPEEDS = (0.05, 0.20, 0.40)
 VALID_SPEEDS = (0.10, 0.30)
+
+CALIBRATION_SCHEMA_VERSION = "calibration-v1"
+DATASET_ID = "skackauskas2017-30pt-v1"
+
+
+def _canonical_hash(payload) -> str:
+    raw = json.dumps(payload, ensure_ascii=False, sort_keys=True,
+                     separators=(",", ":")).encode("utf-8")
+    return hashlib.sha256(raw).hexdigest()[:16]
+
+
+def calibration_id(params: dict, n_radial: int, n_theta: int) -> str:
+    """Stable id for this parameter set, model and calibration grid."""
+    return _canonical_hash(dict(
+        schema=CALIBRATION_SCHEMA_VERSION,
+        model_version=opt.MODEL_VERSION,
+        dataset=DATASET_ID,
+        n_radial=int(n_radial),
+        n_theta=int(n_theta),
+        params={k: round(float(v), 9) for k, v in sorted(params.items())},
+    ))
 
 DEFAULT_PARAMS = dict(deck_mm=0.014, C_d_comp=0.47125, C_d_reb=0.32,
                       C_d_open_abs1=0.59, C_d_open_abs2=0.37,
@@ -200,7 +223,13 @@ def fit(n_radial: int, n_theta: int, rounds: int = 3):
 
 
 def validate(p: dict, n_radial: int, n_theta: int):
-    out = dict(params=p, train={}, validation={}, all={})
+    cid = calibration_id(p, n_radial, n_theta)
+    out = dict(schema_version=CALIBRATION_SCHEMA_VERSION,
+               calibration_id=cid, model_version=opt.MODEL_VERSION,
+               dataset_id=DATASET_ID, n_radial=int(n_radial),
+               n_theta=int(n_theta), train_speeds=list(TRAIN_SPEEDS),
+               validation_speeds=list(VALID_SPEEDS),
+               params=p, train={}, validation={}, all={})
     for label, speeds in (("train", TRAIN_SPEEDS),
                           ("validation", VALID_SPEEDS)):
         rows, m = evaluate(p, n_radial, n_theta, speeds)
@@ -223,6 +252,8 @@ def main():
     ap.add_argument("--n-theta", type=int, default=8)
     ap.add_argument("--rounds", type=int, default=3)
     ap.add_argument("--out", default=str(ROOT / "paper_analysis" / "validation"))
+    ap.add_argument("--validation-out", default="",
+                    help="validation.json 输出路径（默认 <out>/validation.json）")
     args = ap.parse_args()
     outdir = Path(args.out)
     outdir.mkdir(parents=True, exist_ok=True)
@@ -241,12 +272,37 @@ def main():
     path = outdir / "calibration.json"
     path.write_text(json.dumps(result, ensure_ascii=False, indent=2),
                     encoding="utf-8")
+    vpath = (Path(args.validation_out) if args.validation_out
+             else outdir / "validation.json")
+    def _cases(metrics):
+        return {k: v for k, v in metrics.items()
+                if k not in ("_overall", "_rows")}
+
+    validation = dict(
+        schema_version=result["schema_version"],
+        calibration_id=result["calibration_id"],
+        model_version=result["model_version"],
+        dataset_id=result["dataset_id"],
+        n_radial=result["n_radial"], n_theta=result["n_theta"],
+        train_speeds=result["train_speeds"],
+        validation_speeds=result["validation_speeds"],
+        params=result["params"],
+        train=result["train"]["_overall"],
+        validation=result["validation"]["_overall"],
+        all=result["all"]["_overall"],
+        train_cases=_cases(result["train"]),
+        validation_cases=_cases(result["validation"]),
+        all_cases=_cases(result["all"]),
+    )
+    vpath.write_text(json.dumps(validation, ensure_ascii=False, indent=2),
+                     encoding="utf-8")
     print(json.dumps(dict(params=p,
                           train=result["train"]["_overall"],
                           validation=result["validation"]["_overall"],
                           all=result["all"]["_overall"]),
                      ensure_ascii=False, indent=2))
     print("written", path)
+    print("written", vpath)
 
 
 if __name__ == "__main__":

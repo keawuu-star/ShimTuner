@@ -410,7 +410,9 @@ python FlowSolver/paper_validation.py --model port_ring --out paper_analysis/val
 
 - 训练 v=0.05/0.20/0.40（18 点）；留出 v=0.10/0.30（12 点）；
 - 7 个参数：`h_deck`、`C_d_comp`、`C_d_reb`、开阀压缩流量系数（abs1/abs2 各一）、压缩侧固定附加孔面积（abs1/abs2 各一）；
-- 输出 `paper_analysis/validation/calibration.json`，再把参数交给
+- 输出 `paper_analysis/validation/calibration.json`，同时写
+  `paper_analysis/validation/validation.json`（训练/留出/全量指标、网格、
+  数据集 id、`calibration_id`），再把参数交给
   `paper_validation.py --params` 重跑，避免把标定参数硬编码进正演模型。
 
 ```bash
