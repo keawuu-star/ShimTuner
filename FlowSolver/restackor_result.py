@@ -128,9 +128,9 @@ def from_flow_result(
 ) -> ResultPoint:
     """Build one standard row from a ``channel_flow.FlowResult``.
 
-    ``area_current`` is the solver's effective flow area.  ``area_closed`` and
-    ``area_wide_open`` are left empty because the current API only evaluates
-    the active clicker state.  Pressures are the solver boundary pressures:
+    ``area_current`` is the solver's effective flow area.  When branch
+    areas are available, ``area_closed`` is the fixed branch only and
+    ``area_wide_open`` is fixed + needle + clicker; otherwise both stay None.  Pressures are the solver boundary pressures:
     for compression ``p_up`` is reported as compression pressure and ``p_back``
     as rebound pressure; for rebound the roles are reversed.  This is a
     documentation convention, not a chamber-dynamics model.
@@ -152,6 +152,17 @@ def from_flow_result(
         p_comp = float(getattr(res, "p_compression_Pa", res.p_back))
         p_reb = float(getattr(res, "p_rebound_Pa", res.p_up))
 
+    # P2 branch split: fixed/clicker/needle areas are available when the
+    # caller uses the branch-aware PistonSpec.  Closed = fixed branch only;
+    # wide-open = all parallel branches.  Older results without the fields
+    # keep the historical ``None`` (not modelled) value.
+    a_fixed = float(getattr(res, "A_fixed_m2", 0.0) or 0.0)
+    a_needle = float(getattr(res, "A_needle_m2", 0.0) or 0.0)
+    a_clicker = float(getattr(res, "A_clicker_m2", 0.0) or 0.0)
+    area_closed = a_fixed if (a_fixed or a_needle or a_clicker) else None
+    area_wide_open = (a_fixed + a_needle + a_clicker
+                      if (a_fixed or a_needle or a_clicker) else None)
+
     return ResultPoint(
         case_id=str(case_id),
         stroke_direction=direction,
@@ -161,9 +172,9 @@ def from_flow_result(
         damping_coefficient=coeff,
         stack_force=float(res.F_stack_N),
         port_edge_lift=float(getattr(res, "h_port", 0.0)),
-        area_closed=None,
+        area_closed=area_closed,
         area_current=float(res.A_flow_m2),
-        area_wide_open=None,
+        area_wide_open=area_wide_open,
         volume_flow=float(getattr(res, "Q_total_m3s", res.Q_m3s)),
         pressure_compression=p_comp,
         pressure_rebound=p_reb,

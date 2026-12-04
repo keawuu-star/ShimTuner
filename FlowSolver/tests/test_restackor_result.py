@@ -105,6 +105,18 @@ class RestackorResultTests(unittest.TestCase):
         self.assertEqual(parsed["input_hash"], "abc123")
         self.assertEqual(parsed["mesh_level"], "12x8")
 
+    def test_area_closed_and_wide_open_from_branches(self):
+        res = _fake_result(A_fixed_m2=4.0e-6, A_needle_m2=3.0e-6,
+                           A_clicker_m2=2.0e-6)
+        row = rr.from_flow_result(res, case_id="branches",
+                                  direction="compression", shaft_speed=0.3)
+        self.assertAlmostEqual(row.area_closed, 4.0e-6)
+        self.assertAlmostEqual(row.area_wide_open, 9.0e-6)
+        parsed = list(csv.DictReader(io.StringIO(rr.rows_to_csv([row]))))[0]
+        self.assertEqual(parsed["area_closed"], "4e-06")
+        self.assertEqual(parsed["area_wide_open"], "9e-06")
+
+
 
 
 if __name__ == "__main__":
