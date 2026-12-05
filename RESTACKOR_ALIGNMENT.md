@@ -5,7 +5,7 @@
 > 规则：**每次实现/模型变更后，必须更新本文档**。新增版本记录、更新受影响章节、记录测试证据和新的缺口；
 > 未经验证的条目不得标为通过。
 
-- 当前代码基线：`49c2bfb`（2026-12-05）
+- 当前代码基线：`93096be`（2026-12-05）
 - 最近更新：2026-12-04
 - 总体结论：**Level 2 partial**。已实现最小法向候选流通面积、Fstack/Fshaft 分离、
   可选物理口径与统一模型目录/实验台；**不等价于 ReStackor 完整模型**。
@@ -54,7 +54,7 @@ physics_model_switch = true（legacy_full_land / paper_annulus / ports / port_ri
 direction_dependent_cd = true（C_d 与 C_d_rebound 分开；默认相等以保持旧行为）
 fixed_additional_orifice = true（PistonSpec.fixed_orifice_area_mm2，与针阀并联）
 parallel_branches        = true（needle/fixed/clicker/leak 分项面积与流量；clicker/leak 默认 0）
-chamber_pressure_network = quasi-static experimental（chamber_network：气室绝热 p2/p1 + 浮活塞力平衡 + Eq.11 力；无瞬态 p1/p2/p3）
+chamber_pressure_network = quasi-static experimental（chamber_network：气室绝热 p2/p1 + 浮活塞力平衡 + Eq.11 力）；three_chamber_transient = massless-IFP experimental（p1/p2 积分 + p3 气室代数 + V1/V2/V3 守恒；有限 IFP 质量未实现）
 laminar_leakage = true（可选 Eq.5：leak_clearance/length/diameter；默认 0，输出 Q_leak_laminar）
 external_calibration = true（`calibration.py`：训练/留出分离，7 参数标定，输出 calibration.json）
 model_registry     = true（`model_registry.py` 单一清单；`GET /api/models`；CLI --check）
@@ -132,4 +132,5 @@ A_eff = min(A_outer, A_side)，其中 A_outer 为外缘弧长×间隙，A_side �
 | 2026-12-05 | `a24c52b` | 瞬态双表完整 F–v 滞回环（`transient_loop.py`） | 134+22 测试；正/负峰值误差 −15.6%~+7.3% | §7.7 滞回环量级验证；升程 FSI 仍缺 |
 | 2026-12-05 | `2fae457` | 瞬态输出阀口开度/面积（FSI 表 `h/A` + `lift_um`） | 138+22 测试；峰值开度 186–251 µm | §10 标准输出开度/面积可追溯；升程 ODE 仍缺 |
 | 2026-12-05 | `49c2bfb` | 阀片升程自然频率筛查（准静态表适用性） | 141+22 测试；f_n=3.3–10.7 kHz，2 Hz 频率比 1700–5300 | §7.7 升程动力学量级；高频/冲击仍需升程 ODE |
+| 2026-12-05 | `93096be` | p1/p2/p3 三腔室体积守恒网络（无质量 IFP，p3=p2，V1/V2/V3 显式） | 149+22 测试；体积和恒等式通过；三工况 F 峰值与两腔一致 | §7.7 气室压力/体积进入网络；有限 IFP 质量/摩擦仍缺 |
 > 下一次实现完成后，请在此表追加一行，并更新上方受影响章节、能力快照和验证证据。
