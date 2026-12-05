@@ -511,6 +511,27 @@ dp2/dt = gamma*p2*S3*v2/(V30-S3*x2)
 每个 RHS 只做插值，不重复分层迭代；代价是表在工作点之间是准静态近似，
 不能替代真正的升程 FSI。
 
+#### p1/p2/p3 三腔室体积守恒网络
+
+`FlowSolver/three_chamber.py` 把三腔体积显式写出：
+
+```text
+V1 = V10 + S1*x1
+V2 = V20 + S3*x2 - S2*x1
+V3 = V30 - S3*x2
+p3 = p0*(V30/V3)^gamma = p2   (浮活塞无质量平衡)
+dp1/dt = E/V1 * (Q - S1*v1)
+dp2/dt = E/V2 * (-Q - (S3*v2 - S2*v1))
+```
+
+这是有限 IFP 质量模型的 `m2→0` 极限：p3 由气室绝热关系给出并与 p2
+平衡，V1/V2/V3 三个体积仍独立守恒；测试验证
+`V1+V2+V3 = V0 + (S1-S2)x1`。`three_chamber_validation.py` 用同一
+30 点 FSI 表跑 2 Hz 环，F 峰值与两腔骨架一致（Abs1 闭 +746.5/−2647.6 N，
+Abs2 开 +719.9/−2476.9 N），p3 峰值 2.04/1.68 MPa，V3 最小 40.1/46.2 mL。
+有限浮活塞质量的 x2/v2 状态尚未实现。
+
+
 快速瞬态验证：`python FlowSolver/transient_validation.py` 把
 `paper_calibrated.csv` 的稳态 `(Q,Δp)` 表转成 `FlowTable`，用 2 Hz
 余弦速度驱动腔室骨架，0.3 s、dt=1 ms、BDF 积分。各机型按
