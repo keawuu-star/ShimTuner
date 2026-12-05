@@ -427,9 +427,10 @@ python FlowSolver/paper_validation.py --model paper \
   --params paper_analysis/validation/calibration.json --n-radial 24 --n-theta 12
 ```
 
-当前标定结果（12×8）：训练 MAPE 6.54%、留出 6.40%、全 30 点 **6.39%**（未标定 paper 为
-36.30%）。24×12 冷启动全 30 点为 7.65%（顺序扫描 8.79%）。标定参数为 `h_deck=0.014 mm`、`C_d_comp=0.471`、
-`C_d_reb=0.320`、`C_d_open_abs1=0.590`、`C_d_open_abs2=0.370`、`A_fixed_comp1=4.125 mm²`、`A_fixed_comp2=0`；
+当前标定结果（12×8，P0 复核后）：训练 MAPE 6.47%、留出 7.48%、全 30 点 **6.84%**（未标定 paper 为
+36.30%）。旧 6.39%/8.79%/7.65% 是热启动面积种子伪影，已作废；验证/标定现默认逐点冷启动，并要求
+`area_residual ≤ 0.5%`。标定参数为 `h_deck=0.014 mm`、`C_d_comp=0.471`、
+`C_d_reb=0.320`、`C_d_open_abs1=0.550`、`C_d_open_abs2=0.370`、`A_fixed_comp1=4.125 mm²`、`A_fixed_comp2=0`；
 这些参数是**等效补偿**，不是普适材料常数，默认仍不启用。开阀 Cd 只在该工况针阀面积 > 0 时生效。详见 `汇报/论文Skackauskas2017数据验证与精度提升规划.md` §10。
 
 > 方向相关 `C_d` 与固定附加孔 Q2 都符合论文 Eq.1–2 的并联支路框架；下一步应补腔室/气室/
@@ -480,7 +481,7 @@ F = A_p*p2 - A_eff*p1 - (A_p - A_eff)*p0
 
 `stroke=0`（中位/最大速度）时退化为 `±A_eff·Δp`；`stroke>0` 用于观察气室压缩。
 这是准静态网络：气室绝热、浮活塞力平衡 `(Ff2+m2g)/A_p` 已计入，但不含 p1/p2/p3 质量守恒、瞬态项和泄漏耦合，**不是完整 Eq.11**。
-用 P1 参数跑 30 点为 12.05%，差于 `paper_chambers` 的 6.39%，因此状态标为 `experimental`，
+用 P1 参数跑 30 点为 12.05%，差于 `paper_chambers` 的 P0 后 6.84%，因此状态标为 `experimental`，
 默认仍为 `legacy`；它的价值是先把 ReSTACKOR §7.7 的接口/字段/实验台打通。
 复现：`python FlowSolver/paper_validation.py --model chamber --params paper_analysis/validation/calibration.json --tag chamber_calibrated`。
 
@@ -498,7 +499,7 @@ dp2/dt = gamma*p2*S3*v2/(V30-S3*x2)
 其中 `Q_valve` 由调用方以 `q_valve_fn(t,p1,p2)` 注入；浮活塞速度由
 油液体积模量方程与气室绝热方程联立消去。模块包含蒸气压截断和体积保护，
 5 项测试覆盖静平衡、压缩/回弹符号、空化截断和参数校验。
-它没有阀片升程 FSI，也不参与当前 6.39% 标定；下一步需把
+它没有阀片升程 FSI，也不参与当前 6.84% 标定；下一步需把
 `FlowSolver` 的阀片流量作为 `q_valve_fn` 接入，才能做真正的 F–v 瞬态验证。
 现已提供最小 `orifice_flow(piston, fluid, C_d, flow_area_m2)` 回调，把固定孔口阀流量
 `Q=C_d A sqrt(2|p2-p1|/ρ)·sign(p2-p1)` 接入腔室积分；它还不是升程 FSI，

@@ -123,7 +123,7 @@ def _fixed_area(params: dict | None, case_name: str) -> float:
 
 
 def run(model: str, n_radial: int, n_theta: int, deck: float,
-        params: dict | None = None):
+        params: dict | None = None, warm_start: bool = False):
     fluid = cf.FluidSpec(rho=860.0, T_C=20.0, KV40=32.0,
                          KV100=5.5, VI=100.0)
     rows = []
@@ -171,7 +171,11 @@ def run(model: str, n_radial: int, n_theta: int, deck: float,
         stack = cp.build_stack(_layers(case, a1), piston, spec)
         w0 = None
         for v, f_exp in points:
-            pt = cp.iterate_point(v, piston, fluid, stack, spec, w0=w0,
+            if not warm_start:
+                # 真正冷启动：新建求解器，不能继承上一点的接触活动集/LU。
+                stack = cp.build_stack(_layers(case, a1), piston, spec)
+            pt = cp.iterate_point(v, piston, fluid, stack, spec,
+                                  w0=w0 if warm_start else None,
                                   direction=direction)
             w0 = pt["w"]
             r = pt["res"]
@@ -188,7 +192,8 @@ def run(model: str, n_radial: int, n_theta: int, deck: float,
                 dp_MPa=round(float(r.dp_total) / 1e6, 5),
                 h_port_um=round(float(r.h_port) * 1e6, 3),
                 F_load_N=round(float(r.F_load_N), 2),
-                iterations=pt["iterations"], converged=bool(pt["converged"])))
+                iterations=pt["iterations"], converged=bool(pt["converged"]),
+                area_residual_pct=pt.get("area_residual_pct")))
     return rows
 
 
@@ -225,13 +230,15 @@ def main():
     ap.add_argument("--out", default=str(ROOT / "paper_analysis" / "validation"))
     ap.add_argument("--tag", default="",
                     help="输出文件名标签；默认 calibrated 或模型名")
+    ap.add_argument("--warm-start", action="store_true",
+                    help="逐点热启动（默认冷启动，避免停留到错误面积分支）")
     args = ap.parse_args()
     params = None
     if args.params:
         raw = json.loads(Path(args.params).read_text(encoding="utf-8"))
         params = raw.get("params", raw)
     rows = run(args.model, args.n_radial, args.n_theta, args.deck,
-               params=params)
+               params=params, warm_start=args.warm_start)
     outdir = Path(args.out)
     outdir.mkdir(parents=True, exist_ok=True)
     tag = args.tag or ("calibrated" if params else args.model)
@@ -240,6 +247,23 @@ def main():
         w = csv.DictWriter(f, fieldnames=list(rows[0]))
         w.writeheader()
         w.writerows(rows)
+    diag = []
+    for row in rows:
+        f_exp = float(row["F_exp_N"])
+        f_mod = float(row["F_model_N"])
+        diag.append(dict(
+            case=row["case"], direction=row["direction"],
+            v_mps=row["v_mps"], F_exp_N=f_exp, F_model_N=f_mod,
+            error_pct=round((f_mod - f_exp) / f_exp * 100.0, 3),
+            A_flow_mm2=row["A_flow_mm2"], dp_MPa=row["dp_MPa"],
+            h_port_um=row["h_port_um"], F_load_N=row["F_load_N"],
+            iterations=row["iterations"], converged=row["converged"],
+            area_residual_pct=row.get("area_residual_pct")))
+    diag_path = outdir / f"paper_{tag}_diagnostics.csv"
+    with diag_path.open("w", newline="", encoding="utf-8-sig") as f:
+        w = csv.DictWriter(f, fieldnames=list(diag[0]))
+        w.writeheader()
+        w.writerows(diag)
     metrics = _metrics(rows, args.model)
     (outdir / f"paper_{tag}_metrics.json").write_text(
         json.dumps(metrics, ensure_ascii=False, indent=2), encoding="utf-8")
@@ -249,6 +273,7 @@ def main():
                                  if k != "_overall"}),
                      ensure_ascii=False, indent=2))
     print("written", csv_path)
+    print("written", diag_path)
 
 
 if __name__ == "__main__":

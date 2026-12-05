@@ -350,7 +350,11 @@ def iterate_point(v_mps: float, piston, fluid, stack: LayeredStack,
                   direction: str = "compression") -> dict:
     """单点闭环迭代；返回 w / 最终流场 / 历史 / 收敛信息."""
     r_shim = stack.r_nodes
-    w = np.zeros_like(r_shim) if w0 is None else np.asarray(w0).copy()
+    cold_start = w0 is None
+    w = np.zeros_like(r_shim) if cold_start else np.asarray(w0).copy()
+    if cold_start and hasattr(stack, "_active_guess"):
+        # 真正的冷启动不能继承上一点的接触活动集。
+        stack._active_guess = None
     kin = cf.rod_flows(v_mps, piston, getattr(spec, "valve_type", "mid"))
     Q = kin["Q_valve_m3s"]                 # 通过当前阀的总流量（主阀 + 常通孔）
     Q_rod = kin["Q_rod_m3s"]               # 杆侵入油缸的体积速度
@@ -362,12 +366,16 @@ def iterate_point(v_mps: float, piston, fluid, stack: LayeredStack,
     converged = False
     res = None
     outer_area_prev = None
+    area_residual = None
+    area_tol_rel = 5.0e-3
     paper_perimeter = (
         getattr(getattr(spec, "physics", None), "flow_area_model", None)
         == "paper_perimeter"
     )
     # 首轮还没有挠度场：用 0.15 mm 的等效开度给整圈外缘面积一个物理起点，
     # 避免从 h_deck 直接起算导致面积过小、压力爆表、随后两周期振荡。
+    # 热启动已有物理挠度场，绝不能再让种子覆盖真实面积，否则低升程点会
+    # 停在错误的面积分支（Abs1 回弹闭 0.1 m/s 的 655 N 伪影）。
     area_seed = 2.0 * math.pi * piston.r_outer_m() * 0.15e-3
     t0 = time.perf_counter()
 
@@ -382,7 +390,10 @@ def iterate_point(v_mps: float, piston, fluid, stack: LayeredStack,
                                      w_fallback=w)
         if paper_perimeter:
             if outer_area_prev is None:
-                outer_area = max(float(area_raw), area_seed)
+                if cold_start:
+                    outer_area = max(float(area_raw), area_seed)
+                else:
+                    outer_area = max(float(area_raw), 1.0e-12)
             else:
                 # 固定点反馈阻尼：外缘自由边局部挠度对面积很敏感，直接代入
                 # 会在“面积小→压力大→外缘翘起→面积大→压力小”间振荡。
@@ -428,6 +439,17 @@ def iterate_point(v_mps: float, piston, fluid, stack: LayeredStack,
             elif ratio > 1.05:
                 alpha = max(0.2, alpha * 0.8)
         w = w + alpha * delta
+        # paper_perimeter 的面积也是迭代变量：只判 w 会在热启动点提前退出，
+        # 留下与挠度场不一致的面积（低升程尤其明显）。
+        if paper_perimeter:
+            area_new = _stack_outer_area(stack, piston, piston.h_deck_m(),
+                                         w_fallback=w)
+            if math.isfinite(area_new) and outer_area > 0.0:
+                area_residual = abs(area_new - outer_area) / outer_area
+            else:
+                area_residual = float("inf")
+        else:
+            area_residual = None
         # 信赖域扩张：持续被截断且残差未回升时放大步长（高速工况少迭代）
         if clipped and (not hist or d <= hist[-1]["residual_um"] * 1e-6 + 1e-18):
             step = min(step * 1.6, step0 * 4.0)
@@ -437,19 +459,20 @@ def iterate_point(v_mps: float, piston, fluid, stack: LayeredStack,
                          w_tip_um=float(w[-1]) * 1e6,
                          Q_bypass_m3s=res.Q_bypass_m3s,
                          outer_area_mm2=outer_area * 1e6,
+                         area_residual_pct=(None if area_residual is None
+                                            else area_residual * 100.0),
                          _d_m=d))
         if paper_perimeter:
             outer_area_prev = outer_area
-        if d < spec.tol_um * 1e-6:
+        area_ok = (not paper_perimeter
+                   or (area_residual is not None
+                       and area_residual <= area_tol_rel))
+        if d < spec.tol_um * 1e-6 and area_ok:
             converged = True
             break
 
     # 用收敛后的 w 再算一次流场作为最终结果；paper_perimeter 用最后一次
-    # 经过阻尼的面积，避免最终一步又跳回未阻尼值导致结果与历史不一致。
-    outer_area = _stack_outer_area(stack, piston, piston.h_deck_m(),
-                                   w_fallback=w)
-    if paper_perimeter and outer_area_prev is not None:
-        outer_area = outer_area_prev
+    # 参与求解的面积，保证最终报告与最后一次流场/挠度一致。
     gap = cf.ArrayGap(r_shim, -w, h_deck_m=piston.h_deck_m(),
                       outer_area_m2=outer_area)
     fin = cf.solve_split(
@@ -466,6 +489,8 @@ def iterate_point(v_mps: float, piston, fluid, stack: LayeredStack,
                 w=w, res=fin, history=hist,
                 converged=converged, iterations=len(hist),
                 residual_um=hist[-1]["residual_um"],
+                area_residual_pct=(None if area_residual is None
+                                   else area_residual * 100.0),
                 elapsed_ms=(time.perf_counter() - t0) * 1e3)
 
 

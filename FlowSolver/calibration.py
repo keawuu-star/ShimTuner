@@ -130,6 +130,10 @@ def _run(case_name: str, p: dict, speeds, n_radial: int, n_theta: int,
     rows = []
     w0 = None
     for v, f_exp in _case_points(case_name, speeds):
+        if cold:
+            # 真正冷启动：重建求解器，避免残留接触活动集/LU 影响分支。
+            _n, _a, _d, _p, _ph, _sp, stack = _build(
+                case_name, p, n_radial, n_theta)
         pt = pv.cp.iterate_point(v, piston, fluid, stack, spec,
                                  w0=None if cold else w0,
                                  direction=direction)
