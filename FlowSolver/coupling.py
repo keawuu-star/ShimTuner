@@ -64,7 +64,8 @@ class IterationSpec:
                  force_model: str | None = None,
                  load_start_radius_mm: float | None = None,
                  compression_area_mm2: float | None = None,
-                 rebound_area_mm2: float | None = None):
+                 rebound_area_mm2: float | None = None,
+                 load_scale: float = 1.0):
         self.alpha = float(alpha)
         self.tol_um = float(tol_um)
         self.max_iter = int(max_iter)
@@ -106,6 +107,11 @@ class IterationSpec:
                                 ("min_normal", "curtain", "paper_perimeter")
                                 else "min_normal")
         self.inner_edge_open = bool(inner_edge_open)
+        # 有效承压面积/载荷比例：1.0=当前端口载荷；<1 用于验证 ReStackor
+        # 观察到的"只有部分窗口压力作用在阀片"假设。
+        self.load_scale = float(load_scale)
+        if not (0.0 < self.load_scale <= 1.0):
+            raise ValueError("load_scale 必须在 (0, 1]")
         if physics is None:
             physics = cf.PhysicsModelSpec(
                 load_model=load_model or "legacy_full_land",
@@ -139,6 +145,7 @@ class IterationSpec:
                     nl_tol=self.nl_tol, valve_type=self.valve_type,
                     kernel=self.kernel, flow_area_model=self.flow_area_model,
                     inner_edge_open=self.inner_edge_open,
+                    load_scale=self.load_scale,
                     physics_model=self.physics.to_dict())
 
 
@@ -277,10 +284,12 @@ def _pressure_fn(res_flow, piston, p_back, spec: IterationSpec | None = None,
             r = np.asarray(r_m, dtype=float)
             th = np.asarray(theta, dtype=float)
             mask = phys.load_mask(r, th, piston, direction)
+            scale = float(getattr(spec, "load_scale", 1.0))
             p_channel = np.interp(r, r_ch, p_ch, left=p_back, right=p_back)
-            base = p_back + np.where(mask > 0.0,
-                                     res_flow.p_up - p_back,
-                                     p_channel - p_back)
+            base = p_back + scale * np.where(
+                mask > 0.0,
+                res_flow.p_up - p_back,
+                p_channel - p_back)
             sigma = max(res_flow.jet_sigma, 1e-12)
             bump = res_flow.p_jet * np.exp(-((r - r_curt) / sigma) ** 2)
             return -(base - p_back + bump)

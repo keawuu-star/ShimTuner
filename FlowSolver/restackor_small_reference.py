@@ -125,7 +125,8 @@ def compare_reference(reference: list[RestackorPoint],
                       direction: str = "compression",
                       geometry: str = "A",
                       n_radial: int = 16,
-                      n_theta: int = 12) -> SmallReferenceComparison:
+                      n_theta: int = 12,
+                      load_scale: float = 1.0) -> SmallReferenceComparison:
     """Compare calibrated small-valve FlowSolver against ReStackor.
 
     Defaults are the calibration on consistent geometry A (clamp 4.2 mm):
@@ -134,6 +135,7 @@ def compare_reference(reference: list[RestackorPoint],
     """
     spec = IterationSpec(
         n_radial=n_radial, n_theta=n_theta, grid=240, C_d=c_d,
+                       load_scale=load_scale,
         physics=PhysicsModelSpec(
             load_model="ports", flow_area_model="min_normal",
             force_model="dp_effective"))

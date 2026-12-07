@@ -1,5 +1,6 @@
 import unittest
 
+from FlowSolver.coupling import IterationSpec
 from FlowSolver.restackor_adapter import parse_stack_out
 from FlowSolver.restackor_small_reference import (
     compare_reference, load_reference, reference_force,
@@ -41,6 +42,13 @@ class TestRestackorSmallReference(unittest.TestCase):
         ]))
         self.assertAlmostEqual(reference_force(pts, 0.10), 2.0 * 9.80665)
         self.assertIsNone(reference_force(pts, 0.50))
+
+    def test_load_scale_validation(self):
+        self.assertEqual(IterationSpec().load_scale, 1.0)
+        with self.assertRaises(ValueError):
+            IterationSpec(load_scale=0.0)
+        with self.assertRaises(ValueError):
+            IterationSpec(load_scale=1.2)
 
     def test_mesh_coarse_geometry_is_not_converged(self):
         """B/D are contact-sensitive: their 8x6/16x12 "good" values are
