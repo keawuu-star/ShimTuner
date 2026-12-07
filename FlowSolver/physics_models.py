@@ -54,6 +54,8 @@ class PhysicsModelSpec:
     load_start_radius_mm: float | None = None
     compression_area_mm2: float | None = None
     rebound_area_mm2: float | None = None
+    # 端口入口局部损失：Δp_entry = K·½ρv_port²；0 为当前口径。
+    entry_loss_k: float = 0.0
     gas_preload_MPa: float = 1.5
     gas_volume_mL: float = 50.0
     stroke_mm: float = 0.0
@@ -77,6 +79,10 @@ class PhysicsModelSpec:
             if val is not None and val <= 0:
                 raise ValueError(f"{name} 必须 > 0（或留空）")
             object.__setattr__(self, name, val)
+        k_entry = _as_float(getattr(self, "entry_loss_k", 0.0))
+        if k_entry is None or k_entry < 0:
+            raise ValueError("entry_loss_k 必须 ≥ 0")
+        object.__setattr__(self, "entry_loss_k", k_entry)
         for name in ("gas_preload_MPa", "gas_volume_mL"):
             val = _as_float(getattr(self, name))
             if val is None or val <= 0:
@@ -96,6 +102,7 @@ class PhysicsModelSpec:
             "load_start_radius_mm": self.load_start_radius_mm,
             "compression_area_mm2": self.compression_area_mm2,
             "rebound_area_mm2": self.rebound_area_mm2,
+            "entry_loss_k": self.entry_loss_k,
             "gas_preload_MPa": self.gas_preload_MPa,
             "gas_volume_mL": self.gas_volume_mL,
             "stroke_mm": self.stroke_mm,

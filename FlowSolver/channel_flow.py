@@ -414,6 +414,7 @@ class FlowResult:
     p_up: float
     dp_total: float
     dp_curtain: float
+    dp_entry: float
     dp_viscous: float
     dp_inertia: float
     A_th: float
@@ -742,9 +743,10 @@ def solve_point(Q_m3s: float, piston: PistonSpec, fluid: FluidSpec,
     dp_curtain = fluid.rho * Q_m3s ** 2 / (2.0 * C_d ** 2 * A_th ** 2)
     v_port = Q_m3s / A_th
     p_jet = 0.5 * fluid.rho * v_port ** 2
+    dp_entry = float(getattr(phys, "entry_loss_k", 0.0)) * p_jet
     jet_sigma = 0.5 * w_curt
 
-    p_up = p_back + dp_channel + dp_curtain
+    p_up = p_back + dp_channel + dp_curtain + dp_entry
     dp_total = p_up - p_back
 
     # ---- 力 ----
@@ -814,7 +816,8 @@ def solve_point(Q_m3s: float, piston: PistonSpec, fluid: FluidSpec,
 
     return FlowResult(
         Q_m3s=Q_m3s, v_mps=v, p_back=p_back, p_up=p_up, dp_total=dp_total,
-        dp_curtain=dp_curtain, dp_viscous=dp_visc, dp_inertia=dp_inert,
+        dp_curtain=dp_curtain, dp_entry=dp_entry,
+        dp_viscous=dp_visc, dp_inertia=dp_inert,
         A_th=A_th, h_port=h_port, v_port=v_port, p_jet=p_jet,
         jet_sigma=jet_sigma, r_curtain_m=r_curt, w_curtain_m=w_curt,
         force_area_m2=A_force,
