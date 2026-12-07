@@ -72,6 +72,8 @@ ReStackor 输出：`paper_analysis/small_reference/restackor_compression.csv`、
 
 单 case **MAPE = 9.93%，RMSE = 119.3 N**，首次进入 10% 以内。
 
+![小直径 ReStackor 对比](../paper_analysis/validation/small_reference_calibrated.png)
+
 但这不是“已经标定完成”：
 
 - 这是**单点标定**，只用了压缩方向、一个阀门；
