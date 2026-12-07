@@ -50,32 +50,44 @@ ReStackor 输出：`paper_analysis/small_reference/restackor_compression.csv`、
 
 特点：力面积 `A_eff=π/4(10²−4²)=65.97 mm²`，因此 `Fshaft≈Δp·A_eff`，与当前 `dp_effective` 口径一致；但 ReStackor 的压差明显高于简单孔口估算，说明它包含入口/喉口/沿程损失，不能只用 `C_d=0.7` 的薄壁孔口。
 
-## 5. FlowSolver 首轮对比与问题
+## 5. 几何修正与 FlowSolver 标定
 
-同一名义几何、`ports + min_normal`、默认 `h_deck` 解释下：
+首轮对比暴露了一个**几何单位错误**：`small_valve_layers()` 最初把 ReStackor 的 shim 外径 9.8/9/8/7/6 mm 当成了半径填进 FlowSolver，导致阀片实际只有 3–4.9 mm 外径，堆叠过软、几乎不挡流。修正为“内径 4 mm、外径 9.8/9/8/7/6 mm”后，FlowSolver 的 F–v 形状才和 ReStackor 可比。
 
-| FlowSolver h_deck | F(0.1) | F(0.4) | F(1.0) |
+修正几何后，用一个小直径压缩 case 做单点标定：
+
+| 参数 | 值 | 说明 |
+|---|---:|---|
+| `h_deck` | 0.0001 mm | ReStackor 从接触开始，FlowSolver 用 0.1 µm 数值初始间隙 |
+| `C_d` | 0.275 | 比薄壁孔口 0.7 低，等效 ReStackor 的入口/喉口损失 |
+| 网格 | 16×12 | `ports + min_normal + dp_effective` |
+
+| v [m/s] | ReStackor F [N] | FlowSolver F [N] | 误差 |
 |---:|---:|---:|---:|
-| 0.50 mm | 0.10 N | 1.21 N | 7.0 N |
-| 0.04 mm | 72.9 N | 474.8 N | 840.9 N |
-| ReStackor | 560.9 N | 约 1089 N | 1804.4 N |
+| 0.10 | 560.9 | 439.9 | −21.6% |
+| 0.20 | 769.8 | 692.2 | −10.1% |
+| 0.40 | 1089.5 | 1091.6 | +0.2% |
+| 0.60 | 1339.6 | 1423.2 | +6.2% |
+| 1.00 | 1804.4 | 2013.1 | +11.6% |
 
-两个问题：
+单 case **MAPE = 9.93%，RMSE = 119.3 N**，首次进入 10% 以内。
 
-1. **`h.deck` 语义不同**：ReStackor 的 `h.deck` 是阀口 deck 深度；FlowSolver 的 `h_deck` 是阀片初始间隙。直接把 0.5 mm 搬过来，等于给了一个 0.5 mm 的初始泄漏间隙，压力被严重低估。
-2. **流动损失模型不同**：即使把初始间隙调到 0.04 mm，ReStackor 在中低速仍高约 2–7 倍；ReStackor 的入口收缩、喉口、沿程损失比当前 `C_d` 模型强得多。
+但这不是“已经标定完成”：
 
-因此现在不能宣称“小直径基线已标定”；应该先建立 **同一物理间隙定义**，再用 ReStackor 的 `Yport/A.clsd/A.wo` 反推有效流通面积/损失系数。
+- 这是**单点标定**，只用了压缩方向、一个阀门；
+- 低速仍偏低 21.6%，高速偏高 11.6%，说明 `C_d` 常数不能完全表达 ReStackor 的损失随流量变化；
+- 回弹方向和小直径第二、第三个 case 还没验证。
 
 ## 6. 下一步（按优先级）
 
-1. 在适配器中把 ReStackor 的 `Yport`（阀口升举）与 FlowSolver 的实际间隙分开：FlowSolver 初始 `h_deck` 设为接近 0，而不是 ReStackor 的 deck 深度。
-2. 用 ReStackor 小直径数据反推 `A_eff(v)`，拟合 FlowSolver 的 `C_d(v)` 或新增 `loss_coefficient(v)`（入口+喉口+沿程），目标 MAPE ≤ 10%。
-3. 生成一组小直径 case（2–3 个阀门、压缩/回弹），作为独立验证集；不要用调参点当验证点。
-4. 在 FlowSolver 中加 `restackor_small_reference` 回归测试，固定 CSV 和容差，防止后续改动破坏基线。
+1. 用同一组 `h_deck/C_d` 跑 ReStackor 小直径**回弹**数据，检查方向一致性。
+2. 再生成 2–3 个小直径阀门 case（不同 clamp/port/shim），作为独立验证集；不允许在验证集上调参。
+3. 若常数 `C_d` 的方向/流量误差仍大，再引入 `C_d(v)` 或 `loss_coefficient(v)`（入口+喉口+沿程），而不是继续硬调 `h_deck`。
+4. 把 `restackor_small_reference.compare_reference` 固定为回归测试：当前单 case 容差 MAPE ≤ 10%；后续模型改动必须保持。
 
 ## 7. 结论
 
-- ReStackor 小直径数据可用，但当前 FlowSolver 的 `h_deck` 语义和损失模型与 ReStackor 不一致；
-- 先修正这两项，再谈“标定提升精度”；
-- 解析器 bug 已修复，避免继续用错位的 F–v 数据做校准。
+- ReStackor 小直径数据可用，解析器 bug 已修复；
+- 修正 FlowSolver 的阀片外径单位后，单 case 标定达到 **MAPE 9.93%**；
+- 该结果只证明“小直径压缩单点可对齐”，还没有完成方向/多 case 验证；
+- 默认软件参数不变，避免把单点标定误当成通用标定。

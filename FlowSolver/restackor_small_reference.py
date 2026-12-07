@@ -53,7 +53,7 @@ def reference_force(points: list[RestackorPoint], v_mps: float,
     return None if best is None else best[1]
 
 
-def small_valve_piston(deck_mm: float = 0.04) -> PistonSpec:
+def small_valve_piston(deck_mm: float = 0.0001) -> PistonSpec:
     # ReStackor: Dvalve=10, Drod=4, N=4, r.port=1.5, d.port=2.5,
     # w.port=3 at the outer edge.  FlowSolver's port_width is the arc length
     # at the centre radius, hence 3*2.75/4.
@@ -67,15 +67,22 @@ def small_valve_piston(deck_mm: float = 0.04) -> PistonSpec:
 
 def small_valve_layers() -> list[tuple[float, float, float]]:
     # FlowSolver order: first shim on the piston; ReStackor is face->clamp.
-    return [(4.0, 6.0, 0.20), (4.0, 7.0, 0.15),
-            (4.0, 8.0, 0.15), (4.0, 9.0, 0.15),
-            (4.0, 9.8, 0.15)]
+    return [(4.0, 9.8, 0.15), (4.0, 9.0, 0.15),
+            (4.0, 8.0, 0.15), (4.0, 7.0, 0.15),
+            (4.0, 6.0, 0.20)]
 
 
 def compare_reference(reference: list[RestackorPoint],
                       velocities: list[float],
-                      deck_mm: float = 0.04,
-                      c_d: float = 0.70) -> SmallReferenceComparison:
+                      deck_mm: float = 0.0001,
+                      c_d: float = 0.275) -> SmallReferenceComparison:
+    """Compare calibrated small-valve FlowSolver against ReStackor.
+
+    Defaults are the single-point calibration on the small compression case:
+    Cd=0.275 and a 0.1 µm numerical initial gap (ReStackor starts from contact).
+    This is a *small-diameter* calibration; it is not valid for the paper's
+    45 mm valve without independent validation.
+    """
     spec = IterationSpec(
         n_radial=16, n_theta=12, grid=240, C_d=c_d,
         physics=PhysicsModelSpec(
