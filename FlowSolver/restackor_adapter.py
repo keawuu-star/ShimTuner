@@ -19,6 +19,7 @@ from __future__ import annotations
 
 import csv
 import io
+import math
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Iterable
@@ -37,7 +38,10 @@ class RestackorCase:
     """A single ReStackor valve case.
 
     Lengths are millimetres, forces kgf, velocities m/s, oil temperature °C.
-    ``shims`` are the active shim stack, ordered from the clamp outward.
+    ``shims`` are the active shim stack in ReStackor order: shim #1 is the
+    face shim on the valve face (the tip side), and later entries move
+    inward toward the clamp.  The final two entries written to ``Stack.in``
+    are the clamp washer and nut, not shims.
     """
 
     name: str
@@ -85,6 +89,49 @@ class RestackorCase:
             raise ValueError("u_wheel_mps must be positive")
         if self.f_stack_max_kgf <= 0:
             raise ValueError("f_stack_max_kgf must be positive")
+        self.flow_port_geometry()
+
+    def shims_clamp_outward(self) -> list[tuple[float, float]]:
+        """Return shims in FlowSolver layer order (first shim on the piston).
+
+        ReStackor lists shim #1 on the valve face (tip) and moves toward the
+        clamp; FlowSolver's ``layers[0]`` is the clamp-side/piston shim.  The
+        two orders are therefore reversed.
+        """
+        return list(reversed(self.shims))
+
+    def flow_port_geometry(self) -> dict[str, float | int]:
+        """Map ReStackor port dimensions to FlowSolver's centreline geometry.
+
+        ReStackor uses the port inner radius ``r.port`` and radial seat length
+        ``d.port``; FlowSolver stores the centre radius and radial width.  The
+        port width ``w.port`` is measured at the **outside** edge, while
+        FlowSolver's ``port_width_mm`` is an arc length at the centre radius.
+        The conversion assumes straight radial port sides.
+        """
+        outer = float(self.r_port_mm) + float(self.d_port_mm)
+        if outer <= 0:
+            raise ValueError("r_port + d_port must be positive")
+        if outer * 2.0 > float(self.d_valve_mm) + 1e-9:
+            raise ValueError(
+                "r_port + d_port exceeds half of Dvalve; ReStackor rejects this geometry"
+            )
+        circumference = 2.0 * math.pi * outer
+        if float(self.n_port) * float(self.w_port_mm) > circumference + 1e-9:
+            raise ValueError(
+                "Nport * w_port exceeds the outer port circumference"
+            )
+        centre = 0.5 * (float(self.r_port_mm) + outer)
+        return {
+            "port_inner_radius_mm": float(self.r_port_mm),
+            "port_outer_radius_mm": outer,
+            "port_center_radius_mm": centre,
+            "port_radial_mm": float(self.d_port_mm),
+            "port_width_outer_mm": float(self.w_port_mm),
+            "port_width_center_mm": float(self.w_port_mm) * centre / outer,
+            "n_ports": int(self.n_port),
+            "deck_height_mm": float(self.h_deck_mm),
+        }
 
     def build_stack_in(self) -> str:
         """Return the exact ASCII text for ``C:/ReStackor/Work_Dir/Stack.in``."""
@@ -208,9 +255,22 @@ def parse_restackor_csv(text: str) -> list[RestackorPoint]:
 
 
 def parse_stack_out(text: str) -> list[RestackorPoint]:
-    """Parse the human-readable ``stack.out`` F-v table as a fallback."""
-    points: list[RestackorPoint] = []
+    """Parse the human-readable ``stack.out`` F-v table as a fallback.
+
+    ReStackor can print more than one table when it reruns the force balance
+    (the first table is an intermediate result).  Only the final table after
+    the last ``Uwhl`` header is returned; its first column is the shaft/wheel
+    velocity in m/s, not the wheel displacement used in ``restackor.csv``.
+    """
+    blocks: list[list[RestackorPoint]] = []
+    current: list[RestackorPoint] | None = None
     for line in text.splitlines():
+        if "Uwhl" in line and "Uwo" in line:
+            current = []
+            blocks.append(current)
+            continue
+        if current is None:
+            continue
         parts = line.split()
         if len(parts) != 7:
             continue
@@ -218,7 +278,7 @@ def parse_stack_out(text: str) -> list[RestackorPoint]:
             u, _uwo, _uclsd, gv, stack, shaft, press = (float(p) for p in parts)
         except ValueError:
             continue
-        points.append(
+        current.append(
             RestackorPoint(
                 u_wheel_mps=u,
                 stack_force_N=stack * KG_FORCE_TO_N,
@@ -228,7 +288,7 @@ def parse_stack_out(text: str) -> list[RestackorPoint]:
                 lift_mm=None,
             )
         )
-    return points
+    return blocks[-1] if blocks else []
 
 
 def demo_sample_case() -> RestackorCase:

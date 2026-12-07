@@ -56,9 +56,44 @@ class RestackorAdapterTests(unittest.TestCase):
         self.assertAlmostEqual(points[0].pressure_Pa, 300.0)
         self.assertAlmostEqual(points[1].u_wheel_mps, 0.04)
 
+    def test_parse_stack_out_uses_final_table(self):
+        text = "\n".join([
+            "   Uwhl     Uwo     Uclsd   Gv      Fstack  Fshaft Pressure",
+            "   0.10    0.20    0.00    1.00     1.0     2.0     100.0",
+            "   0.20    0.30    0.00    2.00     2.0     4.0     200.0",
+            "   Uwhl     Uwo     Uclsd   Gv      Fstack  Fshaft Pressure",
+            "   0.10    0.20    0.00    1.00     1.0     3.0     100.0",
+        ])
+        points = parse_stack_out(text)
+        self.assertEqual(len(points), 1)
+        self.assertAlmostEqual(points[0].shaft_force_N, 3.0 * 9.80665)
+
     def test_build_rejects_bad_geometry(self):
         case = demo_sample_case()
         case.shims = [(0.5, 0.1)]
+        with self.assertRaises(ValueError):
+            case.build_stack_in()
+
+    def test_flow_port_geometry_uses_outer_width_and_center_radius(self):
+        geometry = demo_sample_case().flow_port_geometry()
+        self.assertAlmostEqual(geometry["port_inner_radius_mm"], 1.5)
+        self.assertAlmostEqual(geometry["port_outer_radius_mm"], 4.9)
+        self.assertAlmostEqual(geometry["port_center_radius_mm"], 3.2)
+        self.assertAlmostEqual(geometry["port_radial_mm"], 3.4)
+        # w.port is measured at the outside edge; FlowSolver stores the arc
+        # length at the port centre radius.
+        self.assertAlmostEqual(geometry["port_width_center_mm"], 3.0 * 3.2 / 4.9)
+
+    def test_shims_reversed_into_flow_layer_order(self):
+        case = demo_sample_case()
+        ordered = case.shims_clamp_outward()
+        self.assertEqual(ordered, list(reversed(case.shims)))
+        self.assertEqual(ordered[0], case.shims[-1])
+        self.assertEqual(ordered[-1], case.shims[0])
+
+    def test_flow_geometry_rejects_port_outside_valve(self):
+        case = demo_sample_case()
+        case.d_valve_mm = 8.0  # r.port + d.port = 4.9 > 8/2
         with self.assertRaises(ValueError):
             case.build_stack_in()
 

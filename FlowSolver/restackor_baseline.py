@@ -97,18 +97,21 @@ def run_case(
         output_csv = work / "restackor.csv"
         output_txt = work / "stack.out"
         stdout = (proc.stdout or "") + "\n" + (proc.stderr or "")
-        if not output_csv.exists():
-            if output_txt.exists():
-                points = parse_stack_out(output_txt.read_text(encoding="utf-8", errors="ignore"))
-                if points:
-                    return points
+        points: list[RestackorPoint] = []
+        # ``stack.out`` is authoritative for the shaft/wheel velocity: the CSV
+        # column labelled Fstack is the wheel displacement, not Uwhl.  Prefer
+        # the final F-v table from stack.out, then fall back to the CSV.
+        if output_txt.exists():
+            points = parse_stack_out(
+                output_txt.read_text(encoding="utf-8", errors="ignore"))
+        if not points and output_csv.exists():
+            points = parse_restackor_csv(
+                output_csv.read_text(encoding="utf-8", errors="ignore"))
+        if not points:
             raise ReStackorUnavailable(
-                "ReStackor produced no restackor.csv/stack.out. "
+                "ReStackor produced no usable restackor.csv/stack.out. "
                 f"exit={proc.returncode}; output={stdout.strip()[:1200]}"
             )
-        points = parse_restackor_csv(output_csv.read_text(encoding="utf-8", errors="ignore"))
-        if not points:
-            raise ReStackorUnavailable("ReStackor CSV contained no numeric points")
         if license_info(license_path).get("demo") and not allow_demo_result:
             # Demo is only trustworthy for its own <=10 mm samples.  Callers
             # must not treat this as a paper-geometry baseline.
