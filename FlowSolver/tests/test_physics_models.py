@@ -160,6 +160,20 @@ class PhysicsModelTests(unittest.TestCase):
         # 24×12 网格下约 737 N。这里用服务默认网格，允许网格敏感度。
         self.assertAlmostEqual(out2["meta"]["F_damper"], 712.7, delta=25.0)
 
+    def test_ports_radial_power_validation_and_mean(self):
+        piston = _piston()
+        spec = PhysicsModelSpec(load_model="ports", load_radial_power=1.0)
+        r = np.linspace(piston.r_inner_m(), piston.r_curtain_m(), 4001)
+        w = spec.radial_weight(piston, r)
+        trapz = np.trapezoid if hasattr(np, "trapezoid") else np.trapz
+        mean = trapz(w * r, r) / trapz(r, r)
+        self.assertAlmostEqual(mean, 1.0, places=3)
+        uniform = PhysicsModelSpec(load_model="ports").radial_weight(
+            piston, r)
+        self.assertTrue(np.allclose(uniform, 1.0))
+        with self.assertRaises(ValueError):
+            PhysicsModelSpec(load_model="ports", load_radial_power=-1.0)
+
     def test_api_accepts_physics(self):
         from backend.schemas import IterateParams, PhysicsInput
         self.assertEqual(PhysicsInput().load_model, "legacy_full_land")

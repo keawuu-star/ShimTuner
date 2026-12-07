@@ -285,10 +285,11 @@ def _pressure_fn(res_flow, piston, p_back, spec: IterationSpec | None = None,
             th = np.asarray(theta, dtype=float)
             mask = phys.load_mask(r, th, piston, direction)
             scale = float(getattr(spec, "load_scale", 1.0))
+            weight = phys.radial_weight(piston, r)
             p_channel = np.interp(r, r_ch, p_ch, left=p_back, right=p_back)
             base = p_back + scale * np.where(
                 mask > 0.0,
-                res_flow.p_up - p_back,
+                (res_flow.p_up - p_back) * weight,
                 p_channel - p_back)
             sigma = max(res_flow.jet_sigma, 1e-12)
             bump = res_flow.p_jet * np.exp(-((r - r_curt) / sigma) ** 2)

@@ -52,6 +52,9 @@ class PhysicsModelSpec:
     flow_area_model: str = "min_normal"
     force_model: str = "dp_effective"
     load_start_radius_mm: float | None = None
+    # 仅 ports 载荷：径向压力权重 ∝ ((r-r_in)/(r_out-r_in))^power，
+    # 按面积归一化保持总载荷不变；0=均匀（默认）。
+    load_radial_power: float = 0.0
     compression_area_mm2: float | None = None
     rebound_area_mm2: float | None = None
     # 端口入口局部损失：Δp_entry = K·½ρv_port²；0 为当前口径。
@@ -79,6 +82,10 @@ class PhysicsModelSpec:
             if val is not None and val <= 0:
                 raise ValueError(f"{name} 必须 > 0（或留空）")
             object.__setattr__(self, name, val)
+        power = _as_float(getattr(self, "load_radial_power", 0.0))
+        if power is None or power < 0:
+            raise ValueError("load_radial_power 必须 ≥ 0")
+        object.__setattr__(self, "load_radial_power", power)
         k_entry = _as_float(getattr(self, "entry_loss_k", 0.0))
         if k_entry is None or k_entry < 0:
             raise ValueError("entry_loss_k 必须 ≥ 0")
@@ -100,6 +107,7 @@ class PhysicsModelSpec:
             "flow_area_model": self.flow_area_model,
             "force_model": self.force_model,
             "load_start_radius_mm": self.load_start_radius_mm,
+            "load_radial_power": self.load_radial_power,
             "compression_area_mm2": self.compression_area_mm2,
             "rebound_area_mm2": self.rebound_area_mm2,
             "entry_loss_k": self.entry_loss_k,
@@ -232,6 +240,22 @@ class PhysicsModelSpec:
 
     def flow_area_override(self) -> str | None:
         return self.flow_area_model if self.flow_area_model != "min_normal" else None
+
+    def radial_weight(self, piston, r_m) -> np.ndarray:
+        """ports 载荷的径向权重（面积归一化，均值≈1）。"""
+        r = np.asarray(r_m, dtype=float)
+        p = float(self.load_radial_power)
+        if p <= 0.0 or self.load_model != "ports":
+            return np.ones_like(r)
+        rin = piston.r_inner_m()
+        rout = piston.r_curtain_m()
+        span = max(rout - rin, 1e-12)
+        x = np.clip((r - rin) / span, 0.0, 1.0)
+        # ∫ x^p · r dr，x=(r-rin)/span
+        num = (rin * span / (p + 1) + span ** 2 / (p + 2))
+        den = 0.5 * (rout * rout - rin * rin)
+        mean = float(num / max(den, 1e-18))
+        return x ** p / max(mean, 1e-12)
 
     def warnings(self, piston=None) -> list[str]:
         out: list[str] = []
