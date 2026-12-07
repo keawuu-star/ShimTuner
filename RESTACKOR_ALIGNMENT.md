@@ -5,8 +5,8 @@
 > 规则：**每次实现/模型变更后，必须更新本文档**。新增版本记录、更新受影响章节、记录测试证据和新的缺口；
 > 未经验证的条目不得标为通过。
 
-- 当前代码基线：`93096be`（2026-12-05）
-- 最近更新：2026-12-04
+- 当前代码基线：`328b519`（2026-12-07）
+- 最近更新：2026-12-07
 - 总体结论：**Level 2 partial**。已实现最小法向候选流通面积、Fstack/Fshaft 分离、
   可选物理口径与统一模型目录/实验台；**不等价于 ReStackor 完整模型**。
 
@@ -134,4 +134,13 @@ A_eff = min(A_outer, A_side)，其中 A_outer 为外缘弧长×间隙，A_side �
 | 2026-12-05 | `49c2bfb` | 阀片升程自然频率筛查（准静态表适用性） | 141+22 测试；f_n=3.3–10.7 kHz，2 Hz 频率比 1700–5300 | §7.7 升程动力学量级；高频/冲击仍需升程 ODE |
 | 2026-12-05 | `93096be` | p1/p2/p3 三腔室体积守恒网络（无质量 IFP，p3=p2，V1/V2/V3 显式） | 149+22 测试；体积和恒等式通过；三工况 F 峰值与两腔一致 | §7.7 气室压力/体积进入网络；有限 IFP 质量/摩擦仍缺 |
 | 2026-12-05 | P0 复核（163d93e） | 修复验证管线热启动面积种子/面积残差判据；验证与标定逐点冷启动；12×8 重标定 6.84% | 150+22 测试；热/冷启动 Abs1 回弹闭 0.1 m/s 差 <2%；calibration_id=80dbbed986548755 | §10/§11 验证一致性与可复现性；旧 6.39/8.79/7.65 作废 |
+| 2026-12-07 | 待提交 | ReStackor `Stack.in`/`restackor.csv` 适配器、demo 参考算例与基线方案；记录 demo license 几何限制 | 155+22 测试；适配器 5 项 | §10/§18 ReStackor 外部基线接口；完整几何基线待授权恢复 |
+
+## ReStackor 基线适配器（2026-12-07）
+
+- 新增 [`FlowSolver/restackor_adapter.py`](FlowSolver/restackor_adapter.py)：`RestackorCase` 生成 `Stack.in`，`parse_restackor_csv`/`parse_stack_out` 解析输出到 SI。
+- 关键规则：STACK CONFIGURATION 最后两行是 clamp washer/nut，不是 shim；缺失会把 stack force 算成 0。
+- 新增测试 `FlowSolver/tests/test_restackor_adapter.py`（5 项），并归档官方 demo 输入/输出到 `paper_analysis/restackor_demo/`。
+- **阻塞**：当前 `C:\ReStackor` 为 demo license，只允许 shim ≤10 mm、valve ≤11 mm，论文 45/40 mm 几何不能直接跑；demo 缩放结果不可信。需恢复完整试用/pro license 后才能产出论文基线。
+- 方案与输入映射见 [`汇报/ReStackor研究与基线方案.md`](汇报/ReStackor研究与基线方案.md)。
 > 下一次实现完成后，请在此表追加一行，并更新上方受影响章节、能力快照和验证证据。
