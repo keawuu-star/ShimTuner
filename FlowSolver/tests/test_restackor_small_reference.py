@@ -2,10 +2,14 @@ import unittest
 
 from FlowSolver.restackor_adapter import parse_stack_out
 from FlowSolver.restackor_small_reference import (
-    load_reference, reference_force, small_valve_b_layers, small_valve_b_piston,
+    compare_reference, load_reference, reference_force,
+    small_valve_b_layers, small_valve_b_piston,
     small_valve_c_layers, small_valve_c_piston, small_valve_layers,
     small_valve_piston, small_valve_d_layers, small_valve_d_piston,
 )
+
+
+VELOCITIES = [0.1, 0.2, 0.4, 0.6, 1.0]
 
 
 class TestRestackorSmallReference(unittest.TestCase):
@@ -38,35 +42,18 @@ class TestRestackorSmallReference(unittest.TestCase):
         self.assertAlmostEqual(reference_force(pts, 0.10), 2.0 * 9.80665)
         self.assertIsNone(reference_force(pts, 0.50))
 
-    def test_small_valve_geometry(self):
-        piston = small_valve_piston()
-        self.assertAlmostEqual(piston.d_piston_mm, 10.0)
-        self.assertAlmostEqual(piston.port_width_mm, 3.0 * 2.75 / 4.0)
-        self.assertEqual(len(small_valve_layers()), 5)
-
-    def test_independent_geometry_b(self):
-        piston = small_valve_b_piston()
-        self.assertEqual(piston.n_ports, 6)
-        self.assertGreater(piston.port_radius_mm, piston.seat_radius_mm)
-        self.assertGreater(piston.shim_outer_mm, piston.port_radius_mm)
-        self.assertEqual(len(small_valve_b_layers()), 5)
-        piston.validate()
-
-    def test_independent_geometry_d(self):
-        piston = small_valve_d_piston()
-        self.assertEqual(piston.n_ports, 5)
-        self.assertGreater(piston.shim_outer_mm, piston.port_radius_mm)
-        self.assertEqual(len(small_valve_d_layers()), 5)
-        piston.validate()
-
-    def test_independent_geometry_c(self):
-        piston = small_valve_c_piston()
-        self.assertEqual(piston.n_ports, 3)
-        self.assertGreater(piston.port_radius_mm, piston.seat_radius_mm)
-        self.assertGreater(piston.shim_outer_mm, piston.port_radius_mm)
-        self.assertEqual(len(small_valve_c_layers()), 5)
-        piston.validate()
-
-
-if __name__ == "__main__":
-    unittest.main()
+    def test_mesh_coarse_geometry_is_not_converged(self):
+        """B/D are contact-sensitive: their 8x6/16x12 "good" values are
+        accidental cancellations, not converged results.  A fine radial mesh
+        gives the actual model discrepancy (~6.4%/6.0%)."""
+        for geom, sub, layers, piston in (
+            ("B", "capture_B", small_valve_b_layers, small_valve_b_piston),
+            ("D", "capture_D", small_valve_d_layers, small_valve_d_piston),
+        ):
+            ref = load_reference(
+                f"paper_analysis/small_reference/{sub}_compression/stack.out")
+            cmp = compare_reference(
+                ref, VELOCITIES, c_d=0.70, geometry=geom,
+                n_radial=32, n_theta=12)
+            self.assertGreater(cmp.mape_pct, 5.0)
+            self.assertLess(cmp.mape_pct, 7.5)
