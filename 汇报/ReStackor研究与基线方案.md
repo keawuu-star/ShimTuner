@@ -104,6 +104,17 @@ DEMO MODE ONLY ALLOWS 10mm SHIMS
 
 缺失几何（`Wseat`、`Did`、clamp/nut 厚度、Hdeck）不能从论文表格直接得到，必须列为**标定自由量**，并给出边界；不能用它们单独拟合 30 点。
 
+### P1.5：执行层与 demo 端到端校验
+
+新增 [`FlowSolver/restackor_baseline.py`](../FlowSolver/restackor_baseline.py)：
+
+- `--check`：读取 `C:\ReStackor\Work_Dir\restackor.lic`，报告 `demo/present/header` 与 exe 路径；
+- `--demo`：用官方 demo 小算例走完整链路（写 `Stack.in` → 调用 exe → 解析 `restackor.csv`/`stack.out` → SI）；
+- `run_case()` 默认写 `C:\ReStackor\Work_Dir\Stack.in`，调用前备份、调用后恢复原输入/输出；这是实测发现的关键点——ReStackor 读取的是固定 C 盘工作目录，不是进程 cwd；
+- demo 运行成功，输出 `Fshaft≈14.36 N @ u=0`、`≈28.96 N @ u=0.51 m/s`，证明 adapter 的输入格式/输出单位链路可用；但 demo 仍不能跑论文 38/45 mm 几何。
+
+因此当前不是“适配器没做完”，而是**被 license 的几何上限挡住**；恢复授权后可直接从 P2 开始。
+
 ### P2：跑 ReStackor 基线
 
 - 对 Abs1 压缩闭/开、Abs1 回弹闭/开、Abs2 压缩/回弹共 6 个 case，在 0.05/0.10/0.20/0.30/0.40 m/s 运行；
