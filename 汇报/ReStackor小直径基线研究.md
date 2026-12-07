@@ -52,6 +52,8 @@ ReStackor demo 限制 shim 外径 `<10 mm`、阀体 `≤11 mm`。为了让 **ReS
 | FlowSolver `seat_radius` | 2.1 | 2.1 | 2.1 |
 
 > 早期版本把 clamp 填成 6.0 mm、FlowSolver `seat_radius` 填成 2.0 mm，二者不一致；当时 9.82% 的结果作废。上表三套几何的 ReStackor clamp 和 FlowSolver seat 都已对齐。
+>
+> 注意：ReStackor 输入里的 `Hdeck`（0.4–0.6 mm）是端口 deck 几何，不等于 FlowSolver 标定后的有效密封间隙 `h_deck=0.002 mm`。二者不是同一个参数，不能直接互相赋值；FlowSolver 的 `h_deck` 是拟合后的等效密封间隙，这是当前映射的已知差异。
 
 A/B/C 的 ReStackor 参考（压缩/回弹）：
 

@@ -148,10 +148,11 @@ A_eff = min(A_outer, A_side)，其中 A_outer 为外缘弧长×间隙，A_side �
 
 ## ReStackor 小直径基线（2026-12-07）
 
-- 当前 ReStackor 仍为 demo，只跑小直径：A `Dvalve=10, Drod=4, 4 ports, shim OD 9.8/9/8/7/6, clamp/nut Ø4.2`；B `6 ports, shim OD 9.5/8.5/7.5/6.5/5.5, clamp Ø4.2`。
+- 当前 ReStackor 仍为 demo，只跑小直径：A `Dvalve=10, Drod=4, 4 ports, shim OD 9.8/9/8/7/6, clamp/nut Ø4.2`；B `6 ports, shim OD 9.5/8.5/7.5/6.5/5.5, clamp Ø4.2`；C `3 ports, r/d/w=1.8/2.0/1.5, shim OD 9.6/8.6/7.6/6.6/5.6, clamp Ø4.2`。
 - `parse_stack_out` 只取最后一张 `Uwhl/Fshaft/Pressure` 表；`restackor.csv` 第一列是时间/位移，不是速度。
 - A 单几何标定 `h_deck=0.002 mm`、`C_d=0.75`：压缩 **MAPE 3.78%**、回弹 **4.30%**。
-- B 独立验证用 A 参数、不调参：压缩 **19.92%**、回弹 **19.16%**；低速好、高速系统性低约 27%。
-- 结论：单几何可对齐，但常数 `C_d/h_deck` 不能跨几何泛化；下一步查 `A_flow` 与 ReStackor 流通面积的关系，不能宣称小直径模型已通用。
+- B 独立验证用 A 参数、不调参：压缩 **19.92%**、回弹 **19.16%**；C：**58.94%/58.61%**。
+- `h_deck=0.002 mm` 是 FlowSolver 的等效密封间隙，不是 ReStackor 输入里的 `Hdeck`（0.4–0.6 mm 端口 deck 几何）；不能把两者直接等同。
+- 结论：单几何可对齐，但常数 `C_d/h_deck` 不能跨几何泛化；`C_d=a+b·w_port` 留一检验 A/B/C=20.70/8.08/30.02%，也不成立；下一步查 `A_flow` 与 ReStackor 流通面积的关系，不能宣称小直径模型已通用。
 - 报告：[`汇报/ReStackor小直径基线研究.md`](汇报/ReStackor小直径基线研究.md)。
 
