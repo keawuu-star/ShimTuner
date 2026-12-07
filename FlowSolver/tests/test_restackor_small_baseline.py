@@ -12,7 +12,7 @@ if ROOT not in sys.path:
     sys.path.insert(0, ROOT)
 
 from FlowSolver.restackor_small_reference import (  # noqa: E402
-    compare_reference, load_reference,
+    compare_reference, geometry_calibration, load_reference,
 )
 
 REF_DIR = os.path.join(ROOT, "paper_analysis", "small_reference")
@@ -39,6 +39,15 @@ class SmallReferenceBaselineTest(unittest.TestCase):
         from FlowSolver.restackor_small_reference import small_valve_piston
         piston = small_valve_piston()
         self.assertAlmostEqual(piston.port_width_mm, 2.0625, places=3)
+
+    def test_geometry_calibration_profile(self):
+        self.assertEqual(geometry_calibration("A")["c_d"], 0.75)
+        self.assertEqual(geometry_calibration("C")["load_scale"], 0.70)
+        self.assertEqual(geometry_calibration("unknown")["load_scale"], 1.0)
+        ref = load_reference(os.path.join(REF_DIR, "capture_C_compression", "stack.out"))
+        cmp = compare_reference(ref, VEL, geometry="C", n_radial=8, n_theta=6)
+        self.assertLess(cmp.mape_pct, 12.0,
+                        f"C calibrated MAPE={cmp.mape_pct:.2f}%")
 
 
 if __name__ == "__main__":

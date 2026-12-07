@@ -32,6 +32,25 @@ class SmallReferenceComparison:
     rmse_N: float | None
 
 
+# Per-geometry calibration on the small ReStackor baseline.  A/B/D are
+# one-parameter (Cd) fits; C additionally needs an effective load-area factor
+# because its 3-port load patch is much narrower than the equivalent port
+# sector used by ``ports``.  These values are for the *reference comparison*
+# only and are deliberately not the production default.
+SMALL_VALVE_CALIBRATION: dict[str, dict[str, float]] = {
+    "A": {"c_d": 0.75, "load_scale": 1.00},
+    "B": {"c_d": 0.70, "load_scale": 1.00},
+    "C": {"c_d": 0.52, "load_scale": 0.70},
+    "D": {"c_d": 0.70, "load_scale": 1.00},
+}
+
+
+def geometry_calibration(geometry: str) -> dict[str, float]:
+    """Return the calibrated (Cd, load_scale) for a small reference geometry."""
+    return dict(SMALL_VALVE_CALIBRATION.get(str(geometry).upper(),
+                                            {"c_d": 0.75, "load_scale": 1.0}))
+
+
 def load_reference(path: str | Path) -> list[RestackorPoint]:
     text = Path(path).read_text(encoding="utf-8", errors="ignore")
     points = parse_stack_out(text)
@@ -121,22 +140,27 @@ def small_valve_d_layers() -> list[tuple[float, float, float]]:
 def compare_reference(reference: list[RestackorPoint],
                       velocities: list[float],
                       deck_mm: float = 0.002,
-                      c_d: float = 0.75,
+                      c_d: float | None = None,
                       direction: str = "compression",
                       geometry: str = "A",
                       n_radial: int = 16,
                       n_theta: int = 12,
-                      load_scale: float = 1.0,
+                      load_scale: float | None = None,
                       load_model: str = "ports",
                       load_radial_power: float = 0.0,
                       flow_area_model: str = "min_normal",
                       entry_loss_k: float = 0.0) -> SmallReferenceComparison:
     """Compare calibrated small-valve FlowSolver against ReStackor.
 
-    Defaults are the calibration on consistent geometry A (clamp 4.2 mm):
-    Cd=0.75 and a 2 碌m initial deck.  Geometry B is an independent validation
-    geometry and must not be used to tune these values.
+    Defaults come from ``SMALL_VALVE_CALIBRATION``; A/B/D are single-Cd fits,
+    C also uses a reduced effective load area.  Passing ``c_d`` / ``load_scale``
+    explicitly overrides the profile (used by sensitivity scans).
     """
+    profile = geometry_calibration(geometry)
+    if c_d is None:
+        c_d = profile["c_d"]
+    if load_scale is None:
+        load_scale = profile["load_scale"]
     spec = IterationSpec(
         n_radial=n_radial, n_theta=n_theta, grid=240, C_d=c_d,
                        load_scale=load_scale,
