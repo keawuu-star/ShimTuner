@@ -5,7 +5,7 @@
 > 规则：**每次实现/模型变更后，必须更新本文档**。新增版本记录、更新受影响章节、记录测试证据和新的缺口；
 > 未经验证的条目不得标为通过。
 
-- 当前代码基线：`7114bfe`（2026-12-07）
+- 当前代码基线：`dc1b6bc`（2026-12-07）
 - 最近更新：2026-12-07
 - 总体结论：**Level 2 partial**。已实现最小法向候选流通面积、Fstack/Fshaft 分离、
   可选物理口径与统一模型目录/实验台；**不等价于 ReStackor 完整模型**。
@@ -144,13 +144,14 @@ A_eff = min(A_outer, A_side)，其中 A_outer 为外缘弧长×间隙，A_side �
 - 新增测试 `FlowSolver/tests/test_restackor_adapter.py`（5 项），并归档官方 demo 输入/输出到 `paper_analysis/restackor_demo/`。
 - **阻塞**：当前 `C:\ReStackor` 为 demo license，只允许 shim ≤10 mm、valve ≤11 mm，论文 45/40 mm 几何不能直接跑；demo 缩放结果不可信。需恢复完整试用/pro license 后才能产出论文基线。
 | 2026-12-07 | `5ab61c2` | ReStackor 小直径基线：`parse_stack_out` 取最后一张表、修复 CSV 首列误当速度；新增 `restackor_small_reference` 与 3 项测试 | 165+22 测试；小直径 demo Fshaft 56.09 kgf@0.1 m/s 解析正确 | §10/§18 小直径外部基线接口；论文 45 mm 仍不跑 |
-| 2026-12-07 | `7114bfe` | 修正小直径阀片外径单位（9.8/9/8/7/6 mm 直径），单几何标定 `h_deck=0.0001 mm`、`C_d=0.28` | 压缩 5 点 MAPE 9.98%、回弹 9.66%；平均 9.82%；165+22 测试 | §10 小直径压缩/回弹单几何对齐；多 case 未验证 |
+| 2026-12-07 | `6cc1425` | 小直径 A 几何 clamp/seat 一致性修正；新增 B 独立验证几何（6 ports/clamp 4.2） | A：压缩 3.78%、回弹 4.30%；B 独立：19.92%/19.16%；165+22 测试 | §10 单几何可对齐、跨几何仍失效 |
 
 ## ReStackor 小直径基线（2026-12-07）
 
-- 当前 ReStackor 仍为 demo，只跑小直径：`Dvalve=10, Drod=4, 4 ports, shim OD 9.8/9/8/7/6, clamp/nut Ø6`。
+- 当前 ReStackor 仍为 demo，只跑小直径：A `Dvalve=10, Drod=4, 4 ports, shim OD 9.8/9/8/7/6, clamp/nut Ø4.2`；B `6 ports, shim OD 9.5/8.5/7.5/6.5/5.5, clamp Ø4.2`。
 - `parse_stack_out` 只取最后一张 `Uwhl/Fshaft/Pressure` 表；`restackor.csv` 第一列是时间/位移，不是速度。
-- 修正 FlowSolver 阀片外径单位后，用 `h_deck=0.0001 mm`、`C_d=0.28` 单几何标定：压缩 **MAPE 9.98%**、回弹 **9.66%**（平均 9.82%）；低速仍低约 22%，高速高约 10%。
-- 结论：只证明小直径单几何压缩/回弹可对齐；**不要**把该组参数当成 45 mm 论文或多几何的通用标定。
+- A 单几何标定 `h_deck=0.002 mm`、`C_d=0.75`：压缩 **MAPE 3.78%**、回弹 **4.30%**。
+- B 独立验证用 A 参数、不调参：压缩 **19.92%**、回弹 **19.16%**；低速好、高速系统性低约 27%。
+- 结论：单几何可对齐，但常数 `C_d/h_deck` 不能跨几何泛化；下一步查 `A_flow` 与 ReStackor 流通面积的关系，不能宣称小直径模型已通用。
 - 报告：[`汇报/ReStackor小直径基线研究.md`](汇报/ReStackor小直径基线研究.md)。
 

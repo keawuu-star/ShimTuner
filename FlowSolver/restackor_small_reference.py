@@ -53,14 +53,14 @@ def reference_force(points: list[RestackorPoint], v_mps: float,
     return None if best is None else best[1]
 
 
-def small_valve_piston(deck_mm: float = 0.0001) -> PistonSpec:
+def small_valve_piston(deck_mm: float = 0.002) -> PistonSpec:
     # ReStackor: Dvalve=10, Drod=4, N=4, r.port=1.5, d.port=2.5,
     # w.port=3 at the outer edge.  FlowSolver's port_width is the arc length
     # at the centre radius, hence 3*2.75/4.
     return PistonSpec(
         d_piston_mm=10.0, d_rod_mm=4.0, n_ports=4,
         port_width_mm=3.0 * 2.75 / 4.0, port_radial_mm=2.5,
-        port_radius_mm=2.75, seat_radius_mm=2.0,
+        port_radius_mm=2.75, seat_radius_mm=2.1,
         deck_height_mm=deck_mm, shim_outer_mm=4.9,
     )
 
@@ -72,26 +72,48 @@ def small_valve_layers() -> list[tuple[float, float, float]]:
             (4.0, 6.0, 0.20)]
 
 
+def small_valve_b_piston(deck_mm: float = 0.002) -> PistonSpec:
+    # Independent validation geometry B: 6 ports, clamp 4.2 mm.
+    return PistonSpec(
+        d_piston_mm=10.0, d_rod_mm=4.0, n_ports=6,
+        port_width_mm=2.0 * 3.6 / 2.5, port_radial_mm=2.2,
+        port_radius_mm=2.5, seat_radius_mm=2.1,
+        deck_height_mm=deck_mm, shim_outer_mm=4.75,
+    )
+
+
+def small_valve_b_layers() -> list[tuple[float, float, float]]:
+    return [(4.0, 9.5, 0.20), (4.0, 8.5, 0.20),
+            (4.0, 7.5, 0.20), (4.0, 6.5, 0.20),
+            (4.0, 5.5, 0.25)]
+
+
 def compare_reference(reference: list[RestackorPoint],
                       velocities: list[float],
-                      deck_mm: float = 0.0001,
-                      c_d: float = 0.28,
-                      direction: str = "compression") -> SmallReferenceComparison:
+                      deck_mm: float = 0.002,
+                      c_d: float = 0.75,
+                      direction: str = "compression",
+                      geometry: str = "A") -> SmallReferenceComparison:
     """Compare calibrated small-valve FlowSolver against ReStackor.
 
-    Defaults are the single-point calibration on the small compression case:
-    Cd=0.28 and a 0.1 µm numerical initial gap (ReStackor starts from contact).
-    This is a *small-diameter* calibration; it is not valid for the paper's
-    45 mm valve without independent validation.
+    Defaults are the calibration on consistent geometry A (clamp 4.2 mm):
+    Cd=0.75 and a 2 µm initial deck.  Geometry B is an independent validation
+    geometry and must not be used to tune these values.
     """
     spec = IterationSpec(
         n_radial=16, n_theta=12, grid=240, C_d=c_d,
         physics=PhysicsModelSpec(
             load_model="ports", flow_area_model="min_normal",
             force_model="dp_effective"))
-    curve = fv_curve(velocities, small_valve_piston(deck_mm),
+    if geometry.upper() == "B":
+        piston = small_valve_b_piston(deck_mm)
+        layers = small_valve_b_layers()
+    else:
+        piston = small_valve_piston(deck_mm)
+        layers = small_valve_layers()
+    curve = fv_curve(velocities, piston,
                      FluidSpec(rho=850, cSt=32),
-                     small_valve_layers(), spec, direction=direction)
+                     layers, spec, direction=direction)
     errs = []
     sq = []
     for pt in curve["points"]:
