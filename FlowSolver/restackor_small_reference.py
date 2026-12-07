@@ -75,11 +75,12 @@ def small_valve_layers() -> list[tuple[float, float, float]]:
 def compare_reference(reference: list[RestackorPoint],
                       velocities: list[float],
                       deck_mm: float = 0.0001,
-                      c_d: float = 0.275) -> SmallReferenceComparison:
+                      c_d: float = 0.28,
+                      direction: str = "compression") -> SmallReferenceComparison:
     """Compare calibrated small-valve FlowSolver against ReStackor.
 
     Defaults are the single-point calibration on the small compression case:
-    Cd=0.275 and a 0.1 µm numerical initial gap (ReStackor starts from contact).
+    Cd=0.28 and a 0.1 µm numerical initial gap (ReStackor starts from contact).
     This is a *small-diameter* calibration; it is not valid for the paper's
     45 mm valve without independent validation.
     """
@@ -90,7 +91,7 @@ def compare_reference(reference: list[RestackorPoint],
             force_model="dp_effective"))
     curve = fv_curve(velocities, small_valve_piston(deck_mm),
                      FluidSpec(rho=850, cSt=32),
-                     small_valve_layers(), spec, direction="compression")
+                     small_valve_layers(), spec, direction=direction)
     errs = []
     sq = []
     for pt in curve["points"]:

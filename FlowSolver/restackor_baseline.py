@@ -59,6 +59,7 @@ def run_case(
     work_dir: Path = DEFAULT_WORK_DIR,
     timeout_s: float = 120.0,
     allow_demo_result: bool = False,
+    capture_dir: Path | None = None,
 ) -> list[RestackorPoint]:
     """Run one ReStackor case.
 
@@ -119,6 +120,13 @@ def run_case(
                 "ReStackor demo license ran the case, but demo results are not a "
                 "full-geometry baseline; restore a pro/trial license before calibration."
             )
+        if capture_dir is not None:
+            capture = Path(capture_dir)
+            capture.mkdir(parents=True, exist_ok=True)
+            for name in ("Stack.in", "restackor.csv", "stack.out"):
+                src = work / name
+                if src.exists():
+                    (capture / name).write_bytes(src.read_bytes())
         return points
     finally:
         for name, data in backup.items():

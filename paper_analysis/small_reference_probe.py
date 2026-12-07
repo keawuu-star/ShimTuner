@@ -49,7 +49,8 @@ def main() -> int:
     out_dir.mkdir(parents=True, exist_ok=True)
     for direction in ("compression", "rebound"):
         case = small_case(direction)
-        points = run_case(case, allow_demo_result=True)
+        points = run_case(case, allow_demo_result=True,
+                          capture_dir=out_dir / f"capture_{direction}")
         path = write_points_csv(points, out_dir / f"restackor_{direction}.csv")
         print(direction, len(points), path)
         print(json.dumps([
