@@ -20,6 +20,31 @@ def small_case(direction: str = "compression", variant: str = "A") -> RestackorC
     # Variant A: 10 mm body, 4 mm shaft, four ports, 6 mm face shim.
     # Variant B: same envelope, six ports and a softer/different shim stack;
     # independent validation geometry, not used for calibration.
+    if variant.upper() == "C":
+        return RestackorCase(
+            name=f"small-C-{direction}",
+            d_rod_mm=4.0,
+            d_valve_mm=10.0,
+            w_seat_mm=0.1,
+            r_port_mm=1.8,
+            d_port_mm=2.0,
+            w_port_mm=1.5,
+            n_port=3,
+            h_deck_mm=0.4,
+            did_mm=4.0,
+            shims=[(9.6, 0.18), (8.6, 0.18), (7.6, 0.18),
+                   (6.6, 0.18), (5.6, 0.22)],
+            clamp_diameter_mm=4.2,
+            clamp_thickness_mm=0.50,
+            nut_diameter_mm=4.2,
+            nut_thickness_mm=0.50,
+            d_bleed_mm=0.0001,
+            clicks=0,
+            oil_temp_C=40.0,
+            f_stack_max_kgf=20.0,
+            u_wheel_mps=1.0,
+            valve_spec="MVc" if direction == "compression" else "MVr",
+        )
     if variant.upper() == "B":
         return RestackorCase(
             name=f"small-B-{direction}",
