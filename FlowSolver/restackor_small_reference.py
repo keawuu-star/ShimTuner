@@ -103,6 +103,21 @@ def small_valve_c_layers() -> list[tuple[float, float, float]]:
             (4.0, 5.6, 0.22)]
 
 
+def small_valve_d_piston(deck_mm: float = 0.002) -> PistonSpec:
+    # Independent geometry D: 5 ports, clamp 4.2 mm, 0.2 mm top shim.
+    return PistonSpec(
+        d_piston_mm=10.0, d_rod_mm=4.0, n_ports=5,
+        port_width_mm=2.4 * 2.8 / 4.8, port_radial_mm=2.0,
+        port_radius_mm=2.8, seat_radius_mm=2.1,
+        deck_height_mm=deck_mm, shim_outer_mm=4.8,
+    )
+
+
+def small_valve_d_layers() -> list[tuple[float, float, float]]:
+    return [(4.0, 9.6, 0.15), (4.0, 8.4, 0.15), (4.0, 7.2, 0.18),
+            (4.0, 6.0, 0.18), (4.0, 4.8, 0.20)]
+
+
 def compare_reference(reference: list[RestackorPoint],
                       velocities: list[float],
                       deck_mm: float = 0.002,
@@ -126,6 +141,9 @@ def compare_reference(reference: list[RestackorPoint],
     elif geometry.upper() == "C":
         piston = small_valve_c_piston(deck_mm)
         layers = small_valve_c_layers()
+    elif geometry.upper() == "D":
+        piston = small_valve_d_piston(deck_mm)
+        layers = small_valve_d_layers()
     else:
         piston = small_valve_piston(deck_mm)
         layers = small_valve_layers()
