@@ -76,7 +76,7 @@ def small_valve_b_piston(deck_mm: float = 0.002) -> PistonSpec:
     # Independent validation geometry B: 6 ports, clamp 4.2 mm.
     return PistonSpec(
         d_piston_mm=10.0, d_rod_mm=4.0, n_ports=6,
-        port_width_mm=2.0 * 3.6 / 2.5, port_radial_mm=2.2,
+        port_width_mm=2.0 * 2.5 / 3.6, port_radial_mm=2.2,
         port_radius_mm=2.5, seat_radius_mm=2.1,
         deck_height_mm=deck_mm, shim_outer_mm=4.75,
     )
@@ -91,7 +91,7 @@ def small_valve_b_layers() -> list[tuple[float, float, float]]:
 def small_valve_c_piston(deck_mm: float = 0.002) -> PistonSpec:
     return PistonSpec(
         d_piston_mm=10.0, d_rod_mm=4.0, n_ports=3,
-        port_width_mm=1.5 * 3.8 / 2.8, port_radial_mm=2.0,
+        port_width_mm=1.5 * 2.8 / 3.8, port_radial_mm=2.0,
         port_radius_mm=2.8, seat_radius_mm=2.1,
         deck_height_mm=deck_mm, shim_outer_mm=4.8,
     )
@@ -107,7 +107,7 @@ def small_valve_d_piston(deck_mm: float = 0.002) -> PistonSpec:
     # Independent geometry D: 5 ports, clamp 4.2 mm, 0.2 mm top shim.
     return PistonSpec(
         d_piston_mm=10.0, d_rod_mm=4.0, n_ports=5,
-        port_width_mm=2.4 * 2.8 / 4.8, port_radial_mm=2.0,
+        port_width_mm=2.4 * 2.8 / 3.8, port_radial_mm=2.0,
         port_radius_mm=2.8, seat_radius_mm=2.1,
         deck_height_mm=deck_mm, shim_outer_mm=4.8,
     )

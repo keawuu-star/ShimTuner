@@ -144,7 +144,7 @@ A_eff = min(A_outer, A_side)，其中 A_outer 为外缘弧长×间隙，A_side �
 - 新增测试 `FlowSolver/tests/test_restackor_adapter.py`（5 项），并归档官方 demo 输入/输出到 `paper_analysis/restackor_demo/`。
 - **阻塞**：当前 `C:\ReStackor` 为 demo license，只允许 shim ≤10 mm、valve ≤11 mm，论文 45/40 mm 几何不能直接跑；demo 缩放结果不可信。需恢复完整试用/pro license 后才能产出论文基线。
 | 2026-12-07 | `5ab61c2` | ReStackor 小直径基线：`parse_stack_out` 取最后一张表、修复 CSV 首列误当速度；新增 `restackor_small_reference` 与 3 项测试 | 165+22 测试；小直径 demo Fshaft 56.09 kgf@0.1 m/s 解析正确 | §10/§18 小直径外部基线接口；论文 45 mm 仍不跑 |
-| 2026-12-07 | `0eab1cc` | 小直径 A 几何 clamp/seat 一致性修正；新增 B/C/D 独立验证几何（6/3/5 ports，clamp 4.2），并做 `C_d=a+b·w_port` 留一检验 | A：压缩 3.78%、回弹 4.30%；B：19.92%/19.16%；C：58.94%/58.61%；D 不调参：3.84%/4.01%；最佳 Cd A/B/C=0.75/0.60/0.42；LOO A/B/C=20.70/8.08/30.02%；168+22 测试 | §10 单几何可对齐；D 独立通过，B/C 仍失效 |
+| 2026-12-07 | `0d1cbd3` | 修正 `w.port` 外缘→中心弧长换算（B/C/D），新增 D 独立几何；按几何单独选 Cd | A 3.78%/4.30%；B 6.85%/6.89%；C 11.03%/10.81%；D 3.51%/3.24%；168+22 测试 | §10 映射修正后 B/C/D 大幅改善；C 仍低速偏低，需显式损失模型 |
 
 ## ReStackor 小直径基线（2026-12-07）
 

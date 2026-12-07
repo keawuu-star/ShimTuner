@@ -1,0 +1,26 @@
+{
+ "A": {
+  "compression_0.70": 9.86,
+  "compression_0.75": 3.78,
+  "rebound_0.70": 12.19,
+  "rebound_0.75": 4.3
+ },
+ "B": {
+  "compression_0.70": 6.85,
+  "compression_0.75": 10.36,
+  "rebound_0.70": 6.89,
+  "rebound_0.75": 10.35
+ },
+ "C": {
+  "compression_0.70": 43.94,
+  "compression_0.75": 49.38,
+  "rebound_0.70": 43.49,
+  "rebound_0.75": 48.97
+ },
+ "D": {
+  "compression_0.70": 3.51,
+  "compression_0.75": 9.09,
+  "rebound_0.70": 3.24,
+  "rebound_0.75": 8.46
+ }
+}
