@@ -178,3 +178,13 @@ DEMO MODE ONLY ALLOWS 10mm SHIMS
 2. 若先做小直径对照：选一个真实小直径减振器几何（不是 demo 缩放），用 ReStackor 输出 `Fshaft/Fstack/Pressure/A.wo`，再用 FlowSolver 同几何对比；适配器与执行层已就绪。
 3. 在得到 ReStackor 基线前，继续用 ReStackor 文档校准 FlowSolver 的端口有效面积、腔室/力分解，不再用论文数据拟合 ReStackor 的中间量。
 
+### 8.4 2026-12-07 按“删除后重装”执行的结果
+
+按用户要求删除了 `C:\ReStackor` 与项目内 `ReStackor/`，用 `ReStackor.zip` 重新解压、复制到 `C:\ReStackor`，并补齐 zip 缺失的 `Work_Dir/Mid_Valve/cav.in`，再运行官方 demo：
+
+- 首次运行仍自动生成 230 B license，首行为 **`Demo ReStackor  v.0.93.3e`**；
+- demo 可以运行其自带小算例，但仍是 demo 几何限制（shim ≤10 mm、valve ≤11 mm）；
+- 因此“删除后重装”没有恢复 20 次试用；需要真正的 trial/pro 安装器或有效授权码。
+
+结论：`ReStackor.zip` 是 demo 安装包，不是完整试用包；当前无法用 ReStackor 跑论文 45 mm 基线。后续小直径对照仍需真实小几何或正式授权。
+
