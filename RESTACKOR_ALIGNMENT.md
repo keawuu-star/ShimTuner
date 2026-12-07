@@ -161,5 +161,6 @@ A_eff = min(A_outer, A_side)，其中 A_outer 为外缘弧长×间隙，A_side �
 - **流通面积模型**：32×12 下保持各自 Cd，`min_normal` 对 B/C/D 为 6.18/11.08/5.63%，`paper_perimeter` 恶化到 19.7/63.7/24.1%，`curtain` 为 13.6/11.7/14.0%；`min_normal` 仍最优。
 - **入口损失 K**：`Δp_entry=K·½ρv²` 叠加后 K=1 即让 A/B/C/D 恶化到 21–32%，K>0 全差；现有 Cd 已含入口损失，不能叠乘，默认 `entry_loss_k=0`。联合重标定 `(K,Cd)` 后仅 C 在 K=1/Cd=.65 时从 8.19% 到 7.50%，A/B/D 均恶化，故无通用 K；C 的差异转向开阀/接触/3 窗口局部几何。
 - **`h.deck` 语义**：ReStackor `h.deck` 是端口入口台肩高度，面积 `A_entry=N·w.port·h.deck`（A/B/C/D 约 6.0/7.2/1.8/6.0 mm²），不是阀片初始间隙；FlowSolver 的 `deck_height_mm` 是初始间隙（标定 2 µm）。直接代入会 F≈0；串联 `A_entry` 试算 A 9.52%、B 6.14%、C 11.33%、D 5.95%，无改善，未默认。下一步拆分入口面积与初始间隙两个参数。
+- **C 几何内部诊断**：32×12/Cd=.50 下 v=.1–1.0 的 Δp=10.86–52.78 MPa、A_flow=.099–.375 mm²、F_stack=72–353 N；ReStackor 1 kgf 边缘位移 1.36 µm（刚度 735 kgf/mm，介于 A 366、B 1370、D 505 之间），8.9 kgf 时 Awo=.133 mm²，与模型同量级。C 的结构刚度和全局流量面积都无数量级错误，11% 偏差来自 3 窗口局部压力/开阀分布。
 - 报告：[`汇报/ReStackor小直径基线研究.md`](汇报/ReStackor小直径基线研究.md)。
 
