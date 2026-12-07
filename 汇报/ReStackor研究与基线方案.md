@@ -146,3 +146,35 @@ DEMO MODE ONLY ALLOWS 10mm SHIMS
 4. 按 P3 完成校准，再更新 `RESTACKOR_ALIGNMENT.md` 和论文验证报告。
 
 > 注：本文只记录可复现的事实；demo 缩放实验的异常输出不作为基线结论。授权恢复后，第一步应先用官方 demo 小算例确认适配器与 ReStackor 本体的输入/输出一致，再跑论文几何。
+
+## 8. 2026-12-07 新试用包核查与力面口径试验（追加）
+
+### 8.1 `ReStackor.zip` 仍然是 demo 包
+
+用户新增了项目内 `D:\Desktop\shim stacker\ReStackor.zip`（15.3 MB，2026-01-18），并说明这是完整试用安装包。实际核查：
+
+- 解压后 `ReStackor/Code/restackor.exe` 的 SHA256 为 `E715909EEAFF4021...`，与已安装的 `C:\ReStackor\Code\restackor.exe` **完全相同**；
+- zip 内 `ReStackor/readme.txt` 第一行明确写 **"ReStackor demo install"**；
+- zip 内没有 license/trial token，重新解压到 `C:\ReStackor` 只会生成 demo license（230 B）；
+- 因此该包不是 20 次完整试用版，仍受 demo 几何限制（shim ≤10 mm、valve ≤11 mm），无法直接跑论文 38/45 mm 几何。
+
+结论：恢复 ReStackor 论文基线仍需要**真正的试用/正式安装包或有效 license**；当前 zip 不能解决授权问题。用户在 m07274 指出 ReStackor 精度接近实测、可作为小直径测试数据，这个方向可行，但应使用**真实小直径 ReStackor 结果**，不能用 demo 缩放反推。
+
+### 8.2 力面口径试验：A_eff 与 A_p
+
+按 `RESTACKOR_SHIM_DAMPING_MODEL.md` 的中阀规范：
+`Q_m=(A_p−A_r)U`、`F_m=(A_p−A_r)Δp`，即力面应为有效环面积 `A_eff`。据此临时把 `paper_chambers` 的压缩力面从 `A_p` 改为 `A_eff` 并重标定（12×8，冷启动）：
+
+| 力面 | 训练 MAPE | 留出 MAPE | 全 30 点 MAPE | RMSE |
+|---|---:|---:|---:|---:|
+| 原 `A_p`（论文拟合） | 6.47% | 7.48% | **6.84%** | 99.5 N |
+| 新 `A_eff`（ReStackor 口径） | — | 7.78% | 8.26% | 113.6 N |
+
+`A_eff` 口径在 Abs1 压缩闭工况明显低估（MAPE 21.8%），说明单中阀模型缺少 base valve/回弹腔压力项；论文实验的 `F` 不是单纯 `F_m`，直接换力面会破坏总力平衡。因此该改动已回退，当前论文验证仍用 `A_p` 口径；ReStackor 的 `F_m/F_b` 分解应等腔室网络（p1/p2/p3、base valve）实现后再接入，而不是单独改一个面积乘子。
+
+### 8.3 下一步
+
+1. 请提供**能生成 20 次试用或正式 license 的安装包/激活方式**（或一台已激活机器的 `C:\ReStackor` 与 license）；仅有 demo zip 无法得到论文几何基线。
+2. 若先做小直径对照：选一个真实小直径减振器几何（不是 demo 缩放），用 ReStackor 输出 `Fshaft/Fstack/Pressure/A.wo`，再用 FlowSolver 同几何对比；适配器与执行层已就绪。
+3. 在得到 ReStackor 基线前，继续用 ReStackor 文档校准 FlowSolver 的端口有效面积、腔室/力分解，不再用论文数据拟合 ReStackor 的中间量。
+
