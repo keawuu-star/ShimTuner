@@ -1,4 +1,4 @@
-"""Reusable small-diameter ReStackor reference + FlowSolver comparison.
+﻿"""Reusable small-diameter ReStackor reference + FlowSolver comparison.
 
 The reference data is produced by ``paper_analysis/small_reference_probe.py``
 from a ReStackor demo/trial run (small valve only).  This module never invokes
@@ -127,7 +127,7 @@ def compare_reference(reference: list[RestackorPoint],
     """Compare calibrated small-valve FlowSolver against ReStackor.
 
     Defaults are the calibration on consistent geometry A (clamp 4.2 mm):
-    Cd=0.75 and a 2 µm initial deck.  Geometry B is an independent validation
+    Cd=0.75 and a 2 碌m initial deck.  Geometry B is an independent validation
     geometry and must not be used to tune these values.
     """
     spec = IterationSpec(

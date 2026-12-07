@@ -148,11 +148,12 @@ A_eff = min(A_outer, A_side)，其中 A_outer 为外缘弧长×间隙，A_side �
 
 ## ReStackor 小直径基线（2026-12-07）
 
-- 当前 ReStackor 仍为 demo，只跑小直径：A `Dvalve=10, Drod=4, 4 ports, shim OD 9.8/9/8/7/6, clamp/nut Ø4.2`；B `6 ports, shim OD 9.5/8.5/7.5/6.5/5.5, clamp Ø4.2`；C `3 ports, r/d/w=1.8/2.0/1.5, shim OD 9.6/8.6/7.6/6.6/5.6, clamp Ø4.2`。
+- 当前 ReStackor 仍为 demo，只跑小直径：A `Dvalve=10, Drod=4, 4 ports, shim OD 9.8/9/8/7/6, clamp/nut Ø4.2`；B `6 ports, shim OD 9.5/8.5/7.5/6.5/5.5, clamp Ø4.2`；C `3 ports, r/d/w=1.8/2.0/1.5, shim OD 9.6/8.6/7.6/6.6/5.6, clamp Ø4.2`；D `5 ports, r/d/w=1.8/2.0/2.4, shim OD 9.6/8.4/7.2/6.0/4.8, clamp Ø4.2`。
+- **关键修正**：ReStackor 的 `w.port` 是外缘宽度，FlowSolver 的 `port_width` 是中心弧长，正确换算 `w_center=w.port·r_center/(r.port+d.port)`；旧 B/C/D 的宽度换算错误，导致 A_flow 偏大、力偏低。
 - `parse_stack_out` 只取最后一张 `Uwhl/Fshaft/Pressure` 表；`restackor.csv` 第一列是时间/位移，不是速度。
 - A 单几何标定 `h_deck=0.002 mm`、`C_d=0.75`：压缩 **MAPE 3.78%**、回弹 **4.30%**。
-- B 独立验证用 A 参数、不调参：压缩 **19.92%**、回弹 **19.16%**；C：**58.94%/58.61%**。
+- 修正映射后，每套几何单独选 Cd：B（Cd=.70）**6.85%/6.89%**；C（Cd=.50）**11.03%/10.81%**；D（Cd=.70）**3.51%/3.24%**。统一 Cd=.75 时 B/D 约 9–10%、C 约 49%，说明几何相关损失仍存在。
 - `h_deck=0.002 mm` 是 FlowSolver 的等效密封间隙，不是 ReStackor 输入里的 `Hdeck`（0.4–0.6 mm 端口 deck 几何）；不能把两者直接等同。
-- 结论：单几何可对齐，但常数 `C_d/h_deck` 不能跨几何泛化；`C_d=a+b·w_port` 留一检验 A/B/C=20.70/8.08/30.02%，也不成立；串联端口损失 `Δp=KρQ²/(2A²)` 最好 A 5.53%、B/C 21.97%/58.31%；按 `A_deck=N·h.deck·w.port` 的入口损失最好 A 6.26%、B/C 23.9%/59.9%，都未改善；峰值 `Fstack/Fshaft` 在 A/B/C=36%/35%/11%，C 主要受端口/通道损失控制，下一步应重新标定损失形状，不能宣称小直径模型已通用。
+- 结论：映射修正后 B/C/D 大幅改善，但 C 低速仍偏低约 25%，需要显式端口/通道损失模型；不能宣称小直径模型已通用。
 - 报告：[`汇报/ReStackor小直径基线研究.md`](汇报/ReStackor小直径基线研究.md)。
 
