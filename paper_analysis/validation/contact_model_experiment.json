@@ -1,0 +1,2682 @@
+{
+ "geometry": "C",
+ "reference": [
+  {
+   "v_mps": 0.1,
+   "fshaft_N": 955.1677099999999,
+   "fstack_N": 47.07192,
+   "yport_mm": 0.016408285218706548,
+   "a_clsd_mm2": 0.1783224544504239,
+   "a_wo_mm2": 0.1783224603408339
+  },
+  {
+   "v_mps": 0.2,
+   "fshaft_N": 1331.74307,
+   "fstack_N": 65.704555,
+   "yport_mm": 0.052174887304663325,
+   "a_clsd_mm2": 0.5663774819447515,
+   "a_wo_mm2": 0.5663774878352514
+  },
+  {
+   "v_mps": 0.4,
+   "fshaft_N": 1915.238745,
+   "fstack_N": 94.14384,
+   "yport_mm": 0.0524870305916,
+   "a_clsd_mm2": 0.5697613059185,
+   "a_wo_mm2": 0.569761311809
+  },
+  {
+   "v_mps": 0.6,
+   "fshaft_N": 2373.2093,
+   "fstack_N": 116.699135,
+   "yport_mm": 0.0524870305916,
+   "a_clsd_mm2": 0.5697613059185,
+   "a_wo_mm2": 0.569761311809
+  },
+  {
+   "v_mps": 1.0,
+   "fshaft_N": 3296.015065,
+   "fstack_N": 159.848395,
+   "yport_mm": 0.0524870305916,
+   "a_clsd_mm2": 0.5697613059185,
+   "a_wo_mm2": 0.569761311809
+  }
+ ],
+ "variants": [
+  {
+   "label": "face kn=1e15",
+   "points": [
+    {
+     "v_mps": 0.1,
+     "F_N": 793.7959055296116,
+     "F_stack_N": 79.9111742101752,
+     "dp_MPa": 12.032051635347129,
+     "h_port_um": 20.60945881958792,
+     "converged": true,
+     "iterations": 7,
+     "contact": {
+      "mode": "face",
+      "band_mm": 0.28,
+      "n_pairs": 578,
+      "n_active": 463,
+      "active_area_mm2": 29.56036883333233,
+      "normal_force_N": 152.0709108231854,
+      "max_penetration_um": 0.046089462281367795,
+      "r_active_min_mm": 2.275,
+      "r_active_max_mm": 4.3,
+      "r_active_mean_mm": 3.074154067674586,
+      "layer_pairs": [
+       {
+        "top_stack_layer": 0,
+        "bottom_stack_layer": 1,
+        "top_user_layer": 4,
+        "bottom_user_layer": 3,
+        "n_pairs": 68,
+        "n_active": 17,
+        "active_area_mm2": 1.0003281885753326,
+        "normal_force_N": 32.543302298711154,
+        "r_active_min_mm": 2.8,
+        "r_active_max_mm": 2.8
+       },
+       {
+        "top_stack_layer": 1,
+        "bottom_stack_layer": 2,
+        "top_user_layer": 3,
+        "bottom_user_layer": 2,
+        "n_pairs": 119,
+        "n_active": 81,
+        "active_area_mm2": 4.637703432809764,
+        "normal_force_N": 36.21441992544632,
+        "r_active_min_mm": 2.275,
+        "r_active_max_mm": 3.3
+       },
+       {
+        "top_stack_layer": 2,
+        "bottom_stack_layer": 3,
+        "top_user_layer": 2,
+        "bottom_user_layer": 1,
+        "n_pairs": 170,
+        "n_active": 144,
+        "active_area_mm2": 8.81364001487574,
+        "normal_force_N": 39.827881772759596,
+        "r_active_min_mm": 2.275,
+        "r_active_max_mm": 3.8
+       },
+       {
+        "top_stack_layer": 3,
+        "bottom_stack_layer": 4,
+        "top_user_layer": 1,
+        "bottom_user_layer": 0,
+        "n_pairs": 221,
+        "n_active": 221,
+        "active_area_mm2": 15.108697197071495,
+        "normal_force_N": 43.485306826268314,
+        "r_active_min_mm": 2.275,
+        "r_active_max_mm": 4.3
+       }
+      ]
+     }
+    },
+    {
+     "v_mps": 0.2,
+     "F_N": 1167.4048440642548,
+     "F_stack_N": 117.67876225490767,
+     "dp_MPa": 17.695071573547562,
+     "h_port_um": 30.468716646155134,
+     "converged": true,
+     "iterations": 6,
+     "contact": {
+      "mode": "face",
+      "band_mm": 0.28,
+      "n_pairs": 578,
+      "n_active": 461,
+      "active_area_mm2": 29.45613995206479,
+      "normal_force_N": 241.098877602097,
+      "max_penetration_um": 0.07224661488828919,
+      "r_active_min_mm": 2.275,
+      "r_active_max_mm": 4.3,
+      "r_active_mean_mm": 3.0776211135213307,
+      "layer_pairs": [
+       {
+        "top_stack_layer": 0,
+        "bottom_stack_layer": 1,
+        "top_user_layer": 4,
+        "bottom_user_layer": 3,
+        "n_pairs": 68,
+        "n_active": 17,
+        "active_area_mm2": 1.0003281885753326,
+        "normal_force_N": 51.268733315348484,
+        "r_active_min_mm": 2.8,
+        "r_active_max_mm": 2.8
+       },
+       {
+        "top_stack_layer": 1,
+        "bottom_stack_layer": 2,
+        "top_user_layer": 3,
+        "bottom_user_layer": 2,
+        "n_pairs": 119,
+        "n_active": 79,
+        "active_area_mm2": 4.533474551542224,
+        "normal_force_N": 57.309501977360476,
+        "r_active_min_mm": 2.275,
+        "r_active_max_mm": 3.3
+       },
+       {
+        "top_stack_layer": 2,
+        "bottom_stack_layer": 3,
+        "top_user_layer": 2,
+        "bottom_user_layer": 1,
+        "n_pairs": 170,
+        "n_active": 144,
+        "active_area_mm2": 8.81364001487574,
+        "normal_force_N": 63.25554272110479,
+        "r_active_min_mm": 2.275,
+        "r_active_max_mm": 3.8
+       },
+       {
+        "top_stack_layer": 3,
+        "bottom_stack_layer": 4,
+        "top_user_layer": 1,
+        "bottom_user_layer": 0,
+        "n_pairs": 221,
+        "n_active": 221,
+        "active_area_mm2": 15.108697197071495,
+        "normal_force_N": 69.26509958828325,
+        "r_active_min_mm": 2.275,
+        "r_active_max_mm": 4.3
+       }
+      ]
+     }
+    },
+    {
+     "v_mps": 0.4,
+     "F_N": 1832.8665828715318,
+     "F_stack_N": 185.11558587680838,
+     "dp_MPa": 27.781883494471934,
+     "h_port_um": 48.308439942999456,
+     "converged": true,
+     "iterations": 7,
+     "contact": {
+      "mode": "face",
+      "band_mm": 0.28,
+      "n_pairs": 578,
+      "n_active": 461,
+      "active_area_mm2": 29.45613995206479,
+      "normal_force_N": 402.7124683477,
+      "max_penetration_um": 0.12001946818053365,
+      "r_active_min_mm": 2.275,
+      "r_active_max_mm": 4.3,
+      "r_active_mean_mm": 3.0776211135213307,
+      "layer_pairs": [
+       {
+        "top_stack_layer": 0,
+        "bottom_stack_layer": 1,
+        "top_user_layer": 4,
+        "bottom_user_layer": 3,
+        "n_pairs": 68,
+        "n_active": 17,
+        "active_area_mm2": 1.0003281885753326,
+        "normal_force_N": 85.44504913409969,
+        "r_active_min_mm": 2.8,
+        "r_active_max_mm": 2.8
+       },
+       {
+        "top_stack_layer": 1,
+        "bottom_stack_layer": 2,
+        "top_user_layer": 3,
+        "bottom_user_layer": 2,
+        "n_pairs": 119,
+        "n_active": 79,
+        "active_area_mm2": 4.533474551542224,
+        "normal_force_N": 95.66447906456561,
+        "r_active_min_mm": 2.275,
+        "r_active_max_mm": 3.3
+       },
+       {
+        "top_stack_layer": 2,
+        "bottom_stack_layer": 3,
+        "top_user_layer": 2,
+        "bottom_user_layer": 1,
+        "n_pairs": 170,
+        "n_active": 144,
+        "active_area_mm2": 8.81364001487574,
+        "normal_force_N": 105.72213119924993,
+        "r_active_min_mm": 2.275,
+        "r_active_max_mm": 3.8
+       },
+       {
+        "top_stack_layer": 3,
+        "bottom_stack_layer": 4,
+        "top_user_layer": 1,
+        "bottom_user_layer": 0,
+        "n_pairs": 221,
+        "n_active": 221,
+        "active_area_mm2": 15.108697197071495,
+        "normal_force_N": 115.88080894978467,
+        "r_active_min_mm": 2.275,
+        "r_active_max_mm": 4.3
+       }
+      ]
+     }
+    },
+    {
+     "v_mps": 0.6,
+     "F_N": 2453.069302724966,
+     "F_stack_N": 248.12035834504135,
+     "dp_MPa": 37.182676692920694,
+     "h_port_um": 63.11535580712397,
+     "converged": true,
+     "iterations": 8,
+     "contact": {
+      "mode": "face",
+      "band_mm": 0.28,
+      "n_pairs": 578,
+      "n_active": 461,
+      "active_area_mm2": 29.45613995206479,
+      "normal_force_N": 525.0906619723334,
+      "max_penetration_um": 0.15628534725204227,
+      "r_active_min_mm": 2.275,
+      "r_active_max_mm": 4.3,
+      "r_active_mean_mm": 3.0776211135213307,
+      "layer_pairs": [
+       {
+        "top_stack_layer": 0,
+        "bottom_stack_layer": 1,
+        "top_user_layer": 4,
+        "bottom_user_layer": 3,
+        "n_pairs": 68,
+        "n_active": 17,
+        "active_area_mm2": 1.0003281885753326,
+        "normal_force_N": 111.3532808173584,
+        "r_active_min_mm": 2.8,
+        "r_active_max_mm": 2.8
+       },
+       {
+        "top_stack_layer": 1,
+        "bottom_stack_layer": 2,
+        "top_user_layer": 3,
+        "bottom_user_layer": 2,
+        "n_pairs": 119,
+        "n_active": 79,
+        "active_area_mm2": 4.533474551542224,
+        "normal_force_N": 124.71721166018312,
+        "r_active_min_mm": 2.275,
+        "r_active_max_mm": 3.3
+       },
+       {
+        "top_stack_layer": 2,
+        "bottom_stack_layer": 3,
+        "top_user_layer": 2,
+        "bottom_user_layer": 1,
+        "n_pairs": 170,
+        "n_active": 144,
+        "active_area_mm2": 8.81364001487574,
+        "normal_force_N": 137.869087095778,
+        "r_active_min_mm": 2.275,
+        "r_active_max_mm": 3.8
+       },
+       {
+        "top_stack_layer": 3,
+        "bottom_stack_layer": 4,
+        "top_user_layer": 1,
+        "bottom_user_layer": 0,
+        "n_pairs": 221,
+        "n_active": 221,
+        "active_area_mm2": 15.108697197071495,
+        "normal_force_N": 151.15108239901377,
+        "r_active_min_mm": 2.275,
+        "r_active_max_mm": 4.3
+       }
+      ]
+     }
+    },
+    {
+     "v_mps": 1.0,
+     "F_N": 3493.1843289187414,
+     "F_stack_N": 354.21466811645934,
+     "dp_MPa": 52.94833838843455,
+     "h_port_um": 89.21481594819191,
+     "converged": true,
+     "iterations": 8,
+     "contact": {
+      "mode": "face",
+      "band_mm": 0.28,
+      "n_pairs": 578,
+      "n_active": 461,
+      "active_area_mm2": 29.45613995206479,
+      "normal_force_N": 750.4051223109734,
+      "max_penetration_um": 0.2231805704901376,
+      "r_active_min_mm": 2.275,
+      "r_active_max_mm": 4.3,
+      "r_active_mean_mm": 3.0776211135213307,
+      "layer_pairs": [
+       {
+        "top_stack_layer": 0,
+        "bottom_stack_layer": 1,
+        "top_user_layer": 4,
+        "bottom_user_layer": 3,
+        "n_pairs": 68,
+        "n_active": 17,
+        "active_area_mm2": 1.0003281885753326,
+        "normal_force_N": 159.0900159234499,
+        "r_active_min_mm": 2.8,
+        "r_active_max_mm": 2.8
+       },
+       {
+        "top_stack_layer": 1,
+        "bottom_stack_layer": 2,
+        "top_user_layer": 3,
+        "bottom_user_layer": 2,
+        "n_pairs": 119,
+        "n_active": 79,
+        "active_area_mm2": 4.533474551542224,
+        "normal_force_N": 178.21872348733,
+        "r_active_min_mm": 2.275,
+        "r_active_max_mm": 3.3
+       },
+       {
+        "top_stack_layer": 2,
+        "bottom_stack_layer": 3,
+        "top_user_layer": 2,
+        "bottom_user_layer": 1,
+        "n_pairs": 170,
+        "n_active": 144,
+        "active_area_mm2": 8.81364001487574,
+        "normal_force_N": 197.04348483969835,
+        "r_active_min_mm": 2.275,
+        "r_active_max_mm": 3.8
+       },
+       {
+        "top_stack_layer": 3,
+        "bottom_stack_layer": 4,
+        "top_user_layer": 1,
+        "bottom_user_layer": 0,
+        "n_pairs": 221,
+        "n_active": 221,
+        "active_area_mm2": 15.108697197071495,
+        "normal_force_N": 216.05289806049515,
+        "r_active_min_mm": 2.275,
+        "r_active_max_mm": 4.3
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "label": "outer_edge band=0.25mm kn=1e15",
+   "points": [
+    {
+     "v_mps": 0.1,
+     "F_N": 684.9171371757132,
+     "F_stack_N": 68.95647797619755,
+     "dp_MPa": 10.381709332368047,
+     "h_port_um": 22.554623278671354,
+     "converged": true,
+     "iterations": 10,
+     "contact": {
+      "mode": "outer_edge",
+      "band_mm": 0.25,
+      "n_pairs": 136,
+      "n_active": 82,
+      "active_area_mm2": 5.951972720587578,
+      "normal_force_N": 96.08124777086373,
+      "max_penetration_um": 0.03535071421398874,
+      "r_active_min_mm": 2.8,
+      "r_active_max_mm": 4.133333333333334,
+      "r_active_mean_mm": 3.5296747967479676,
+      "layer_pairs": [
+       {
+        "top_stack_layer": 0,
+        "bottom_stack_layer": 1,
+        "top_user_layer": 4,
+        "bottom_user_layer": 3,
+        "n_pairs": 34,
+        "n_active": 17,
+        "active_area_mm2": 1.0003281885753326,
+        "normal_force_N": 27.858497269575878,
+        "r_active_min_mm": 2.8,
+        "r_active_max_mm": 2.8
+       },
+       {
+        "top_stack_layer": 1,
+        "bottom_stack_layer": 2,
+        "top_user_layer": 3,
+        "bottom_user_layer": 2,
+        "n_pairs": 34,
+        "n_active": 17,
+        "active_area_mm2": 1.1519173063162562,
+        "normal_force_N": 22.68990441179866,
+        "r_active_min_mm": 3.3,
+        "r_active_max_mm": 3.3
+       },
+       {
+        "top_stack_layer": 2,
+        "bottom_stack_layer": 3,
+        "top_user_layer": 2,
+        "bottom_user_layer": 1,
+        "n_pairs": 34,
+        "n_active": 31,
+        "active_area_mm2": 2.3569217107140106,
+        "normal_force_N": 21.745817299068086,
+        "r_active_min_mm": 3.6333333333333333,
+        "r_active_max_mm": 3.8
+       },
+       {
+        "top_stack_layer": 3,
+        "bottom_stack_layer": 4,
+        "top_user_layer": 1,
+        "bottom_user_layer": 0,
+        "n_pairs": 34,
+        "n_active": 17,
+        "active_area_mm2": 1.4428055149819787,
+        "normal_force_N": 23.787028790421083,
+        "r_active_min_mm": 4.133333333333334,
+        "r_active_max_mm": 4.133333333333334
+       }
+      ]
+     }
+    },
+    {
+     "v_mps": 0.2,
+     "F_N": 1051.8674366497235,
+     "F_stack_N": 106.04255440460378,
+     "dp_MPa": 15.943800192400433,
+     "h_port_um": 31.826268575241023,
+     "converged": true,
+     "iterations": 8,
+     "contact": {
+      "mode": "outer_edge",
+      "band_mm": 0.25,
+      "n_pairs": 136,
+      "n_active": 82,
+      "active_area_mm2": 5.951972720587578,
+      "normal_force_N": 133.28053414538087,
+      "max_penetration_um": 0.049023793525918624,
+      "r_active_min_mm": 2.8,
+      "r_active_max_mm": 4.133333333333334,
+      "r_active_mean_mm": 3.5296747967479676,
+      "layer_pairs": [
+       {
+        "top_stack_layer": 0,
+        "bottom_stack_layer": 1,
+        "top_user_layer": 4,
+        "bottom_user_layer": 3,
+        "n_pairs": 34,
+        "n_active": 17,
+        "active_area_mm2": 1.0003281885753326,
+        "normal_force_N": 38.644335347546935,
+        "r_active_min_mm": 2.8,
+        "r_active_max_mm": 2.8
+       },
+       {
+        "top_stack_layer": 1,
+        "bottom_stack_layer": 2,
+        "top_user_layer": 3,
+        "bottom_user_layer": 2,
+        "n_pairs": 34,
+        "n_active": 17,
+        "active_area_mm2": 1.1519173063162562,
+        "normal_force_N": 31.47464368261642,
+        "r_active_min_mm": 3.3,
+        "r_active_max_mm": 3.3
+       },
+       {
+        "top_stack_layer": 2,
+        "bottom_stack_layer": 3,
+        "top_user_layer": 2,
+        "bottom_user_layer": 1,
+        "n_pairs": 34,
+        "n_active": 31,
+        "active_area_mm2": 2.3569217107140106,
+        "normal_force_N": 30.165012309524695,
+        "r_active_min_mm": 3.6333333333333333,
+        "r_active_max_mm": 3.8
+       },
+       {
+        "top_stack_layer": 3,
+        "bottom_stack_layer": 4,
+        "top_user_layer": 1,
+        "bottom_user_layer": 0,
+        "n_pairs": 34,
+        "n_active": 17,
+        "active_area_mm2": 1.4428055149819787,
+        "normal_force_N": 32.99654280569282,
+        "r_active_min_mm": 4.133333333333334,
+        "r_active_max_mm": 4.133333333333334
+       }
+      ]
+     }
+    },
+    {
+     "v_mps": 0.4,
+     "F_N": 1612.7177313475318,
+     "F_stack_N": 162.92406205425797,
+     "dp_MPa": 24.44495226246733,
+     "h_port_um": 48.39479196116183,
+     "converged": true,
+     "iterations": 8,
+     "contact": {
+      "mode": "outer_edge",
+      "band_mm": 0.25,
+      "n_pairs": 136,
+      "n_active": 82,
+      "active_area_mm2": 5.951972720587578,
+      "normal_force_N": 208.22806187016766,
+      "max_penetration_um": 0.07657728612596165,
+      "r_active_min_mm": 2.8,
+      "r_active_max_mm": 4.133333333333334,
+      "r_active_mean_mm": 3.5296747967479676,
+      "layer_pairs": [
+       {
+        "top_stack_layer": 0,
+        "bottom_stack_layer": 1,
+        "top_user_layer": 4,
+        "bottom_user_layer": 3,
+        "n_pairs": 34,
+        "n_active": 17,
+        "active_area_mm2": 1.0003281885753326,
+        "normal_force_N": 60.37517718025908,
+        "r_active_min_mm": 2.8,
+        "r_active_max_mm": 2.8
+       },
+       {
+        "top_stack_layer": 1,
+        "bottom_stack_layer": 2,
+        "top_user_layer": 3,
+        "bottom_user_layer": 2,
+        "n_pairs": 34,
+        "n_active": 17,
+        "active_area_mm2": 1.1519173063162562,
+        "normal_force_N": 49.17375785960543,
+        "r_active_min_mm": 3.3,
+        "r_active_max_mm": 3.3
+       },
+       {
+        "top_stack_layer": 2,
+        "bottom_stack_layer": 3,
+        "top_user_layer": 2,
+        "bottom_user_layer": 1,
+        "n_pairs": 34,
+        "n_active": 31,
+        "active_area_mm2": 2.3569217107140106,
+        "normal_force_N": 47.127654662189975,
+        "r_active_min_mm": 3.6333333333333333,
+        "r_active_max_mm": 3.8
+       },
+       {
+        "top_stack_layer": 3,
+        "bottom_stack_layer": 4,
+        "top_user_layer": 1,
+        "bottom_user_layer": 0,
+        "n_pairs": 34,
+        "n_active": 17,
+        "active_area_mm2": 1.4428055149819787,
+        "normal_force_N": 51.55147216811318,
+        "r_active_min_mm": 4.133333333333334,
+        "r_active_max_mm": 4.133333333333334
+       }
+      ]
+     }
+    },
+    {
+     "v_mps": 0.6,
+     "F_N": 2066.230042429437,
+     "F_stack_N": 209.10143605825735,
+     "dp_MPa": 31.31911664929729,
+     "h_port_um": 63.14058647605833,
+     "converged": true,
+     "iterations": 9,
+     "contact": {
+      "mode": "outer_edge",
+      "band_mm": 0.25,
+      "n_pairs": 136,
+      "n_active": 82,
+      "active_area_mm2": 5.951972720587578,
+      "normal_force_N": 279.5716081385878,
+      "max_penetration_um": 0.10280868722752062,
+      "r_active_min_mm": 2.8,
+      "r_active_max_mm": 4.133333333333334,
+      "r_active_mean_mm": 3.5296747967479676,
+      "layer_pairs": [
+       {
+        "top_stack_layer": 0,
+        "bottom_stack_layer": 1,
+        "top_user_layer": 4,
+        "bottom_user_layer": 3,
+        "n_pairs": 34,
+        "n_active": 17,
+        "active_area_mm2": 1.0003281885753326,
+        "normal_force_N": 81.06105266458893,
+        "r_active_min_mm": 2.8,
+        "r_active_max_mm": 2.8
+       },
+       {
+        "top_stack_layer": 1,
+        "bottom_stack_layer": 2,
+        "top_user_layer": 3,
+        "bottom_user_layer": 2,
+        "n_pairs": 34,
+        "n_active": 17,
+        "active_area_mm2": 1.1519173063162562,
+        "normal_force_N": 66.0217785145482,
+        "r_active_min_mm": 3.3,
+        "r_active_max_mm": 3.3
+       },
+       {
+        "top_stack_layer": 2,
+        "bottom_stack_layer": 3,
+        "top_user_layer": 2,
+        "bottom_user_layer": 1,
+        "n_pairs": 34,
+        "n_active": 31,
+        "active_area_mm2": 2.3569217107140106,
+        "normal_force_N": 63.27462372799169,
+        "r_active_min_mm": 3.6333333333333333,
+        "r_active_max_mm": 3.8
+       },
+       {
+        "top_stack_layer": 3,
+        "bottom_stack_layer": 4,
+        "top_user_layer": 1,
+        "bottom_user_layer": 0,
+        "n_pairs": 34,
+        "n_active": 17,
+        "active_area_mm2": 1.4428055149819787,
+        "normal_force_N": 69.21415323145898,
+        "r_active_min_mm": 4.133333333333334,
+        "r_active_max_mm": 4.133333333333334
+       }
+      ]
+     }
+    },
+    {
+     "v_mps": 1.0,
+     "F_N": 2937.8427726783016,
+     "F_stack_N": 298.1299515163315,
+     "dp_MPa": 44.53068564748106,
+     "h_port_um": 87.42447642178772,
+     "converged": true,
+     "iterations": 10,
+     "contact": {
+      "mode": "outer_edge",
+      "band_mm": 0.25,
+      "n_pairs": 136,
+      "n_active": 82,
+      "active_area_mm2": 5.951972720587578,
+      "normal_force_N": 385.43221350198695,
+      "max_penetration_um": 0.14173164959767215,
+      "r_active_min_mm": 2.8,
+      "r_active_max_mm": 4.133333333333334,
+      "r_active_mean_mm": 3.5296747967479676,
+      "layer_pairs": [
+       {
+        "top_stack_layer": 0,
+        "bottom_stack_layer": 1,
+        "top_user_layer": 4,
+        "bottom_user_layer": 3,
+        "n_pairs": 34,
+        "n_active": 17,
+        "active_area_mm2": 1.0003281885753326,
+        "normal_force_N": 111.75505937809464,
+        "r_active_min_mm": 2.8,
+        "r_active_max_mm": 2.8
+       },
+       {
+        "top_stack_layer": 1,
+        "bottom_stack_layer": 2,
+        "top_user_layer": 3,
+        "bottom_user_layer": 2,
+        "n_pairs": 34,
+        "n_active": 17,
+        "active_area_mm2": 1.1519173063162562,
+        "normal_force_N": 91.02111970676198,
+        "r_active_min_mm": 3.3,
+        "r_active_max_mm": 3.3
+       },
+       {
+        "top_stack_layer": 2,
+        "bottom_stack_layer": 3,
+        "top_user_layer": 2,
+        "bottom_user_layer": 1,
+        "n_pairs": 34,
+        "n_active": 31,
+        "active_area_mm2": 2.3569217107140106,
+        "normal_force_N": 87.23373508401684,
+        "r_active_min_mm": 3.6333333333333333,
+        "r_active_max_mm": 3.8
+       },
+       {
+        "top_stack_layer": 3,
+        "bottom_stack_layer": 4,
+        "top_user_layer": 1,
+        "bottom_user_layer": 0,
+        "n_pairs": 34,
+        "n_active": 17,
+        "active_area_mm2": 1.4428055149819787,
+        "normal_force_N": 95.42229933311353,
+        "r_active_min_mm": 4.133333333333334,
+        "r_active_max_mm": 4.133333333333334
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "label": "outer_edge band=0.5mm kn=1e15",
+   "points": [
+    {
+     "v_mps": 0.1,
+     "F_N": 784.0212305287832,
+     "F_stack_N": 78.92727308579308,
+     "dp_MPa": 11.88389088834726,
+     "h_port_um": 20.846614004732796,
+     "converged": true,
+     "iterations": 7,
+     "contact": {
+      "mode": "outer_edge",
+      "band_mm": 0.5,
+      "n_pairs": 255,
+      "n_active": 115,
+      "active_area_mm2": 8.01040676818447,
+      "normal_force_N": 114.39841174713844,
+      "max_penetration_um": 0.03950704882768539,
+      "r_active_min_mm": 2.8,
+      "r_active_max_mm": 4.3,
+      "r_active_mean_mm": 3.3782608695652177,
+      "layer_pairs": [
+       {
+        "top_stack_layer": 0,
+        "bottom_stack_layer": 1,
+        "top_user_layer": 4,
+        "bottom_user_layer": 3,
+        "n_pairs": 51,
+        "n_active": 17,
+        "active_area_mm2": 1.0003281885753326,
+        "normal_force_N": 29.99257154312894,
+        "r_active_min_mm": 2.8,
+        "r_active_max_mm": 2.8
+       },
+       {
+        "top_stack_layer": 1,
+        "bottom_stack_layer": 2,
+        "top_user_layer": 3,
+        "bottom_user_layer": 2,
+        "n_pairs": 68,
+        "n_active": 34,
+        "active_area_mm2": 2.152245494891589,
+        "normal_force_N": 27.508666056737084,
+        "r_active_min_mm": 2.8,
+        "r_active_max_mm": 3.3
+       },
+       {
+        "top_stack_layer": 2,
+        "bottom_stack_layer": 3,
+        "top_user_layer": 2,
+        "bottom_user_layer": 1,
+        "n_pairs": 68,
+        "n_active": 40,
+        "active_area_mm2": 2.8747027221389927,
+        "normal_force_N": 27.19456412474858,
+        "r_active_min_mm": 3.3,
+        "r_active_max_mm": 3.8
+       },
+       {
+        "top_stack_layer": 3,
+        "bottom_stack_layer": 4,
+        "top_user_layer": 1,
+        "bottom_user_layer": 0,
+        "n_pairs": 68,
+        "n_active": 24,
+        "active_area_mm2": 1.9831303625785566,
+        "normal_force_N": 29.702610022523842,
+        "r_active_min_mm": 3.8,
+        "r_active_max_mm": 4.3
+       }
+      ]
+     }
+    },
+    {
+     "v_mps": 0.2,
+     "F_N": 1136.7226108194363,
+     "F_stack_N": 114.58765821231397,
+     "dp_MPa": 17.230002136784577,
+     "h_port_um": 30.305626237989248,
+     "converged": true,
+     "iterations": 8,
+     "contact": {
+      "mode": "outer_edge",
+      "band_mm": 0.5,
+      "n_pairs": 255,
+      "n_active": 115,
+      "active_area_mm2": 8.01040676818447,
+      "normal_force_N": 176.25088744360352,
+      "max_penetration_um": 0.06056763043488831,
+      "r_active_min_mm": 2.8,
+      "r_active_max_mm": 4.3,
+      "r_active_mean_mm": 3.3782608695652177,
+      "layer_pairs": [
+       {
+        "top_stack_layer": 0,
+        "bottom_stack_layer": 1,
+        "top_user_layer": 4,
+        "bottom_user_layer": 3,
+        "n_pairs": 51,
+        "n_active": 17,
+        "active_area_mm2": 1.0003281885753326,
+        "normal_force_N": 46.12747266286563,
+        "r_active_min_mm": 2.8,
+        "r_active_max_mm": 2.8
+       },
+       {
+        "top_stack_layer": 1,
+        "bottom_stack_layer": 2,
+        "top_user_layer": 3,
+        "bottom_user_layer": 2,
+        "n_pairs": 68,
+        "n_active": 34,
+        "active_area_mm2": 2.152245494891589,
+        "normal_force_N": 42.37078227313848,
+        "r_active_min_mm": 2.8,
+        "r_active_max_mm": 3.3
+       },
+       {
+        "top_stack_layer": 2,
+        "bottom_stack_layer": 3,
+        "top_user_layer": 2,
+        "bottom_user_layer": 1,
+        "n_pairs": 68,
+        "n_active": 40,
+        "active_area_mm2": 2.8747027221389927,
+        "normal_force_N": 41.92041044206534,
+        "r_active_min_mm": 3.3,
+        "r_active_max_mm": 3.8
+       },
+       {
+        "top_stack_layer": 3,
+        "bottom_stack_layer": 4,
+        "top_user_layer": 1,
+        "bottom_user_layer": 0,
+        "n_pairs": 68,
+        "n_active": 24,
+        "active_area_mm2": 1.9831303625785566,
+        "normal_force_N": 45.83222206553401,
+        "r_active_min_mm": 3.8,
+        "r_active_max_mm": 4.3
+       }
+      ]
+     }
+    },
+    {
+     "v_mps": 0.4,
+     "F_N": 1750.1306684607111,
+     "F_stack_N": 176.7742973219858,
+     "dp_MPa": 26.52780447069002,
+     "h_port_um": 46.25966664592859,
+     "converged": true,
+     "iterations": 8,
+     "contact": {
+      "mode": "outer_edge",
+      "band_mm": 0.5,
+      "n_pairs": 255,
+      "n_active": 115,
+      "active_area_mm2": 8.01040676818447,
+      "normal_force_N": 277.35173996077486,
+      "max_penetration_um": 0.09501883644173453,
+      "r_active_min_mm": 2.8,
+      "r_active_max_mm": 4.3,
+      "r_active_mean_mm": 3.3782608695652177,
+      "layer_pairs": [
+       {
+        "top_stack_layer": 0,
+        "bottom_stack_layer": 1,
+        "top_user_layer": 4,
+        "bottom_user_layer": 3,
+        "n_pairs": 51,
+        "n_active": 17,
+        "active_area_mm2": 1.0003281885753326,
+        "normal_force_N": 72.53261774553499,
+        "r_active_min_mm": 2.8,
+        "r_active_max_mm": 2.8
+       },
+       {
+        "top_stack_layer": 1,
+        "bottom_stack_layer": 2,
+        "top_user_layer": 3,
+        "bottom_user_layer": 2,
+        "n_pairs": 68,
+        "n_active": 34,
+        "active_area_mm2": 2.152245494891589,
+        "normal_force_N": 66.668060044263,
+        "r_active_min_mm": 2.8,
+        "r_active_max_mm": 3.3
+       },
+       {
+        "top_stack_layer": 2,
+        "bottom_stack_layer": 3,
+        "top_user_layer": 2,
+        "bottom_user_layer": 1,
+        "n_pairs": 68,
+        "n_active": 40,
+        "active_area_mm2": 2.8747027221389927,
+        "normal_force_N": 65.98183477564325,
+        "r_active_min_mm": 3.3,
+        "r_active_max_mm": 3.8
+       },
+       {
+        "top_stack_layer": 3,
+        "bottom_stack_layer": 4,
+        "top_user_layer": 1,
+        "bottom_user_layer": 0,
+        "n_pairs": 68,
+        "n_active": 24,
+        "active_area_mm2": 1.9831303625785566,
+        "normal_force_N": 72.16922739533368,
+        "r_active_min_mm": 3.8,
+        "r_active_max_mm": 4.3
+       }
+      ]
+     }
+    },
+    {
+     "v_mps": 0.6,
+     "F_N": 2249.7142174209134,
+     "F_stack_N": 227.60971384917218,
+     "dp_MPa": 34.100298880633645,
+     "h_port_um": 60.36544373987074,
+     "converged": true,
+     "iterations": 9,
+     "contact": {
+      "mode": "outer_edge",
+      "band_mm": 0.5,
+      "n_pairs": 255,
+      "n_active": 115,
+      "active_area_mm2": 8.01040676818447,
+      "normal_force_N": 372.0574645021689,
+      "max_penetration_um": 0.1273586620710669,
+      "r_active_min_mm": 2.8,
+      "r_active_max_mm": 4.3,
+      "r_active_mean_mm": 3.3782608695652177,
+      "layer_pairs": [
+       {
+        "top_stack_layer": 0,
+        "bottom_stack_layer": 1,
+        "top_user_layer": 4,
+        "bottom_user_layer": 3,
+        "n_pairs": 51,
+        "n_active": 17,
+        "active_area_mm2": 1.0003281885753326,
+        "normal_force_N": 97.28099012485508,
+        "r_active_min_mm": 2.8,
+        "r_active_max_mm": 2.8
+       },
+       {
+        "top_stack_layer": 1,
+        "bottom_stack_layer": 2,
+        "top_user_layer": 3,
+        "bottom_user_layer": 2,
+        "n_pairs": 68,
+        "n_active": 34,
+        "active_area_mm2": 2.152245494891589,
+        "normal_force_N": 89.43025212975492,
+        "r_active_min_mm": 2.8,
+        "r_active_max_mm": 3.3
+       },
+       {
+        "top_stack_layer": 2,
+        "bottom_stack_layer": 3,
+        "top_user_layer": 2,
+        "bottom_user_layer": 1,
+        "n_pairs": 68,
+        "n_active": 40,
+        "active_area_mm2": 2.8747027221389927,
+        "normal_force_N": 88.51752501754814,
+        "r_active_min_mm": 3.3,
+        "r_active_max_mm": 3.8
+       },
+       {
+        "top_stack_layer": 3,
+        "bottom_stack_layer": 4,
+        "top_user_layer": 1,
+        "bottom_user_layer": 0,
+        "n_pairs": 68,
+        "n_active": 24,
+        "active_area_mm2": 1.9831303625785566,
+        "normal_force_N": 96.82869723001077,
+        "r_active_min_mm": 3.8,
+        "r_active_max_mm": 4.3
+       }
+      ]
+     }
+    },
+    {
+     "v_mps": 1.0,
+     "F_N": 3197.8698120664544,
+     "F_stack_N": 324.393925768051,
+     "dp_MPa": 48.47207504330729,
+     "h_port_um": 84.84280047703017,
+     "converged": true,
+     "iterations": 9,
+     "contact": {
+      "mode": "outer_edge",
+      "band_mm": 0.5,
+      "n_pairs": 255,
+      "n_active": 115,
+      "active_area_mm2": 8.01040676818447,
+      "normal_force_N": 527.2859898015264,
+      "max_penetration_um": 0.1803956957482335,
+      "r_active_min_mm": 2.8,
+      "r_active_max_mm": 4.3,
+      "r_active_mean_mm": 3.3782608695652177,
+      "layer_pairs": [
+       {
+        "top_stack_layer": 0,
+        "bottom_stack_layer": 1,
+        "top_user_layer": 4,
+        "bottom_user_layer": 3,
+        "n_pairs": 51,
+        "n_active": 17,
+        "active_area_mm2": 1.0003281885753326,
+        "normal_force_N": 137.8509400765801,
+        "r_active_min_mm": 2.8,
+        "r_active_max_mm": 2.8
+       },
+       {
+        "top_stack_layer": 1,
+        "bottom_stack_layer": 2,
+        "top_user_layer": 3,
+        "bottom_user_layer": 2,
+        "n_pairs": 68,
+        "n_active": 34,
+        "active_area_mm2": 2.152245494891589,
+        "normal_force_N": 126.73968459921002,
+        "r_active_min_mm": 2.8,
+        "r_active_max_mm": 3.3
+       },
+       {
+        "top_stack_layer": 2,
+        "bottom_stack_layer": 3,
+        "top_user_layer": 2,
+        "bottom_user_layer": 1,
+        "n_pairs": 68,
+        "n_active": 40,
+        "active_area_mm2": 2.8747027221389927,
+        "normal_force_N": 125.45329502839601,
+        "r_active_min_mm": 3.3,
+        "r_active_max_mm": 3.8
+       },
+       {
+        "top_stack_layer": 3,
+        "bottom_stack_layer": 4,
+        "top_user_layer": 1,
+        "bottom_user_layer": 0,
+        "n_pairs": 68,
+        "n_active": 24,
+        "active_area_mm2": 1.9831303625785566,
+        "normal_force_N": 137.2420700973404,
+        "r_active_min_mm": 3.8,
+        "r_active_max_mm": 4.3
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "label": "none",
+   "points": [
+    {
+     "v_mps": 0.1,
+     "F_N": 269.78443303749117,
+     "F_stack_N": 27.192802871730184,
+     "dp_MPa": 4.089288198777253,
+     "h_port_um": 33.166177152409,
+     "converged": true,
+     "iterations": 7,
+     "contact": {
+      "mode": "none",
+      "band_mm": 0.28,
+      "n_pairs": 0,
+      "n_active": 0,
+      "active_area_mm2": 0.0,
+      "normal_force_N": 0.0,
+      "max_penetration_um": 0.0,
+      "r_active_min_mm": null,
+      "r_active_max_mm": null,
+      "r_active_mean_mm": null,
+      "layer_pairs": []
+     }
+    },
+    {
+     "v_mps": 0.2,
+     "F_N": 409.46105318387924,
+     "F_stack_N": 41.3603205149399,
+     "dp_MPa": 6.206452439793126,
+     "h_port_um": 49.95969869953611,
+     "converged": true,
+     "iterations": 8,
+     "contact": {
+      "mode": "none",
+      "band_mm": 0.28,
+      "n_pairs": 0,
+      "n_active": 0,
+      "active_area_mm2": 0.0,
+      "normal_force_N": 0.0,
+      "max_penetration_um": 0.0,
+      "r_active_min_mm": null,
+      "r_active_max_mm": null,
+      "r_active_mean_mm": null,
+      "layer_pairs": []
+     }
+    },
+    {
+     "v_mps": 0.4,
+     "F_N": 650.1810107074779,
+     "F_stack_N": 65.88180871694996,
+     "dp_MPa": 9.855192548436154,
+     "h_port_um": 78.61847407065379,
+     "converged": true,
+     "iterations": 6,
+     "contact": {
+      "mode": "none",
+      "band_mm": 0.28,
+      "n_pairs": 0,
+      "n_active": 0,
+      "active_area_mm2": 0.0,
+      "normal_force_N": 0.0,
+      "max_penetration_um": 0.0,
+      "r_active_min_mm": null,
+      "r_active_max_mm": null,
+      "r_active_mean_mm": null,
+      "layer_pairs": []
+     }
+    },
+    {
+     "v_mps": 0.6,
+     "F_N": 854.3583498741892,
+     "F_stack_N": 86.7913667190756,
+     "dp_MPa": 12.95003376707735,
+     "h_port_um": 103.19569611713283,
+     "converged": true,
+     "iterations": 10,
+     "contact": {
+      "mode": "none",
+      "band_mm": 0.28,
+      "n_pairs": 0,
+      "n_active": 0,
+      "active_area_mm2": 0.0,
+      "normal_force_N": 0.0,
+      "max_penetration_um": 0.0,
+      "r_active_min_mm": null,
+      "r_active_max_mm": null,
+      "r_active_mean_mm": null,
+      "layer_pairs": []
+     }
+    },
+    {
+     "v_mps": 1.0,
+     "F_N": 1214.4242129711424,
+     "F_stack_N": 123.89326186499234,
+     "dp_MPa": 18.407773000461134,
+     "h_port_um": 144.7908344818643,
+     "converged": true,
+     "iterations": 6,
+     "contact": {
+      "mode": "none",
+      "band_mm": 0.28,
+      "n_pairs": 0,
+      "n_active": 0,
+      "active_area_mm2": 0.0,
+      "normal_force_N": 0.0,
+      "max_penetration_um": 0.0,
+      "r_active_min_mm": null,
+      "r_active_max_mm": null,
+      "r_active_mean_mm": null,
+      "layer_pairs": []
+     }
+    }
+   ]
+  },
+  {
+   "label": "face kn=1e+13",
+   "points": [
+    {
+     "v_mps": 0.1,
+     "F_N": 726.003002524724,
+     "F_stack_N": 73.09186957565073,
+     "dp_MPa": 11.004473004892152,
+     "h_port_um": 21.477321502000645,
+     "converged": true,
+     "iterations": 7,
+     "contact": {
+      "mode": "face",
+      "band_mm": 0.28,
+      "n_pairs": 578,
+      "n_active": 573,
+      "active_area_mm2": 36.29811241783471,
+      "normal_force_N": 110.55354902336528,
+      "max_penetration_um": 1.8950557629630786,
+      "r_active_min_mm": 2.275,
+      "r_active_max_mm": 4.3,
+      "r_active_mean_mm": 3.035994764397906,
+      "layer_pairs": [
+       {
+        "top_stack_layer": 0,
+        "bottom_stack_layer": 1,
+        "top_user_layer": 4,
+        "bottom_user_layer": 3,
+        "n_pairs": 68,
+        "n_active": 63,
+        "active_area_mm2": 3.4336716858597387,
+        "normal_force_N": 22.76359442032672,
+        "r_active_min_mm": 2.275,
+        "r_active_max_mm": 2.8
+       },
+       {
+        "top_stack_layer": 1,
+        "bottom_stack_layer": 2,
+        "top_user_layer": 3,
+        "bottom_user_layer": 2,
+        "n_pairs": 119,
+        "n_active": 119,
+        "active_area_mm2": 6.975462882777916,
+        "normal_force_N": 24.64855669707064,
+        "r_active_min_mm": 2.275,
+        "r_active_max_mm": 3.3
+       },
+       {
+        "top_stack_layer": 2,
+        "bottom_stack_layer": 3,
+        "top_user_layer": 2,
+        "bottom_user_layer": 1,
+        "n_pairs": 170,
+        "n_active": 170,
+        "active_area_mm2": 10.780280652125558,
+        "normal_force_N": 28.672308585183337,
+        "r_active_min_mm": 2.275,
+        "r_active_max_mm": 3.8
+       },
+       {
+        "top_stack_layer": 3,
+        "bottom_stack_layer": 4,
+        "top_user_layer": 1,
+        "bottom_user_layer": 0,
+        "n_pairs": 221,
+        "n_active": 221,
+        "active_area_mm2": 15.108697197071495,
+        "normal_force_N": 34.46908932078459,
+        "r_active_min_mm": 2.275,
+        "r_active_max_mm": 4.3
+       }
+      ]
+     }
+    },
+    {
+     "v_mps": 0.2,
+     "F_N": 1036.72528798386,
+     "F_stack_N": 104.52344154261961,
+     "dp_MPa": 15.714281353428573,
+     "h_port_um": 31.787848934481048,
+     "converged": true,
+     "iterations": 7,
+     "contact": {
+      "mode": "face",
+      "band_mm": 0.28,
+      "n_pairs": 578,
+      "n_active": 573,
+      "active_area_mm2": 36.29811241783471,
+      "normal_force_N": 179.1712882542211,
+      "max_penetration_um": 3.0403774050442007,
+      "r_active_min_mm": 2.275,
+      "r_active_max_mm": 4.3,
+      "r_active_mean_mm": 3.035994764397906,
+      "layer_pairs": [
+       {
+        "top_stack_layer": 0,
+        "bottom_stack_layer": 1,
+        "top_user_layer": 4,
+        "bottom_user_layer": 3,
+        "n_pairs": 68,
+        "n_active": 63,
+        "active_area_mm2": 3.4336716858597387,
+        "normal_force_N": 36.658501554153645,
+        "r_active_min_mm": 2.275,
+        "r_active_max_mm": 2.8
+       },
+       {
+        "top_stack_layer": 1,
+        "bottom_stack_layer": 2,
+        "top_user_layer": 3,
+        "bottom_user_layer": 2,
+        "n_pairs": 119,
+        "n_active": 119,
+        "active_area_mm2": 6.975462882777916,
+        "normal_force_N": 39.8116728123183,
+        "r_active_min_mm": 2.275,
+        "r_active_max_mm": 3.3
+       },
+       {
+        "top_stack_layer": 2,
+        "bottom_stack_layer": 3,
+        "top_user_layer": 2,
+        "bottom_user_layer": 1,
+        "n_pairs": 170,
+        "n_active": 170,
+        "active_area_mm2": 10.780280652125558,
+        "normal_force_N": 46.52344294421887,
+        "r_active_min_mm": 2.275,
+        "r_active_max_mm": 3.8
+       },
+       {
+        "top_stack_layer": 3,
+        "bottom_stack_layer": 4,
+        "top_user_layer": 1,
+        "bottom_user_layer": 0,
+        "n_pairs": 221,
+        "n_active": 221,
+        "active_area_mm2": 15.108697197071495,
+        "normal_force_N": 56.1776709435303,
+        "r_active_min_mm": 2.275,
+        "r_active_max_mm": 4.3
+       }
+      ]
+     }
+    },
+    {
+     "v_mps": 0.4,
+     "F_N": 1650.5091852757937,
+     "F_stack_N": 166.73970483632473,
+     "dp_MPa": 25.017780519544708,
+     "h_port_um": 49.782289481804604,
+     "converged": true,
+     "iterations": 7,
+     "contact": {
+      "mode": "face",
+      "band_mm": 0.28,
+      "n_pairs": 578,
+      "n_active": 573,
+      "active_area_mm2": 36.29811241783471,
+      "normal_force_N": 288.48049304914014,
+      "max_penetration_um": 4.869696781543268,
+      "r_active_min_mm": 2.275,
+      "r_active_max_mm": 4.3,
+      "r_active_mean_mm": 3.035994764397906,
+      "layer_pairs": [
+       {
+        "top_stack_layer": 0,
+        "bottom_stack_layer": 1,
+        "top_user_layer": 4,
+        "bottom_user_layer": 3,
+        "n_pairs": 68,
+        "n_active": 63,
+        "active_area_mm2": 3.4336716858597387,
+        "normal_force_N": 58.86724943119157,
+        "r_active_min_mm": 2.275,
+        "r_active_max_mm": 2.8
+       },
+       {
+        "top_stack_layer": 1,
+        "bottom_stack_layer": 2,
+        "top_user_layer": 3,
+        "bottom_user_layer": 2,
+        "n_pairs": 119,
+        "n_active": 119,
+        "active_area_mm2": 6.975462882777916,
+        "normal_force_N": 64.01015199819923,
+        "r_active_min_mm": 2.275,
+        "r_active_max_mm": 3.3
+       },
+       {
+        "top_stack_layer": 2,
+        "bottom_stack_layer": 3,
+        "top_user_layer": 2,
+        "bottom_user_layer": 1,
+        "n_pairs": 170,
+        "n_active": 170,
+        "active_area_mm2": 10.780280652125558,
+        "normal_force_N": 74.94407217330107,
+        "r_active_min_mm": 2.275,
+        "r_active_max_mm": 3.8
+       },
+       {
+        "top_stack_layer": 3,
+        "bottom_stack_layer": 4,
+        "top_user_layer": 1,
+        "bottom_user_layer": 0,
+        "n_pairs": 221,
+        "n_active": 221,
+        "active_area_mm2": 15.108697197071495,
+        "normal_force_N": 90.65901944644827,
+        "r_active_min_mm": 2.275,
+        "r_active_max_mm": 4.3
+       }
+      ]
+     }
+    },
+    {
+     "v_mps": 0.6,
+     "F_N": 2208.402127334782,
+     "F_stack_N": 223.44723878220825,
+     "dp_MPa": 33.474106180951225,
+     "h_port_um": 64.92607946554435,
+     "converged": true,
+     "iterations": 8,
+     "contact": {
+      "mode": "face",
+      "band_mm": 0.28,
+      "n_pairs": 578,
+      "n_active": 573,
+      "active_area_mm2": 36.29811241783471,
+      "normal_force_N": 374.8738399344194,
+      "max_penetration_um": 6.320141360214306,
+      "r_active_min_mm": 2.275,
+      "r_active_max_mm": 4.3,
+      "r_active_mean_mm": 3.035994764397906,
+      "layer_pairs": [
+       {
+        "top_stack_layer": 0,
+        "bottom_stack_layer": 1,
+        "top_user_layer": 4,
+        "bottom_user_layer": 3,
+        "n_pairs": 68,
+        "n_active": 63,
+        "active_area_mm2": 3.4336716858597387,
+        "normal_force_N": 76.44982422893268,
+        "r_active_min_mm": 2.275,
+        "r_active_max_mm": 2.8
+       },
+       {
+        "top_stack_layer": 1,
+        "bottom_stack_layer": 2,
+        "top_user_layer": 3,
+        "bottom_user_layer": 2,
+        "n_pairs": 119,
+        "n_active": 119,
+        "active_area_mm2": 6.975462882777916,
+        "normal_force_N": 83.15276408967354,
+        "r_active_min_mm": 2.275,
+        "r_active_max_mm": 3.3
+       },
+       {
+        "top_stack_layer": 2,
+        "bottom_stack_layer": 3,
+        "top_user_layer": 2,
+        "bottom_user_layer": 1,
+        "n_pairs": 170,
+        "n_active": 170,
+        "active_area_mm2": 10.780280652125558,
+        "normal_force_N": 97.39942192751627,
+        "r_active_min_mm": 2.275,
+        "r_active_max_mm": 3.8
+       },
+       {
+        "top_stack_layer": 3,
+        "bottom_stack_layer": 4,
+        "top_user_layer": 1,
+        "bottom_user_layer": 0,
+        "n_pairs": 221,
+        "n_active": 221,
+        "active_area_mm2": 15.108697197071495,
+        "normal_force_N": 117.8718296882969,
+        "r_active_min_mm": 2.275,
+        "r_active_max_mm": 4.3
+       }
+      ]
+     }
+    },
+    {
+     "v_mps": 1.0,
+     "F_N": 3140.441636398455,
+     "F_stack_N": 318.59721634379554,
+     "dp_MPa": 47.601600945182355,
+     "h_port_um": 91.6886005730765,
+     "converged": true,
+     "iterations": 8,
+     "contact": {
+      "mode": "face",
+      "band_mm": 0.28,
+      "n_pairs": 578,
+      "n_active": 573,
+      "active_area_mm2": 36.29811241783471,
+      "normal_force_N": 535.1504937774826,
+      "max_penetration_um": 9.015907209059892,
+      "r_active_min_mm": 2.275,
+      "r_active_max_mm": 4.3,
+      "r_active_mean_mm": 3.035994764397906,
+      "layer_pairs": [
+       {
+        "top_stack_layer": 0,
+        "bottom_stack_layer": 1,
+        "top_user_layer": 4,
+        "bottom_user_layer": 3,
+        "n_pairs": 68,
+        "n_active": 63,
+        "active_area_mm2": 3.4336716858597387,
+        "normal_force_N": 109.09885067891395,
+        "r_active_min_mm": 2.275,
+        "r_active_max_mm": 2.8
+       },
+       {
+        "top_stack_layer": 1,
+        "bottom_stack_layer": 2,
+        "top_user_layer": 3,
+        "bottom_user_layer": 2,
+        "n_pairs": 119,
+        "n_active": 119,
+        "active_area_mm2": 6.975462882777916,
+        "normal_force_N": 118.68330816414912,
+        "r_active_min_mm": 2.275,
+        "r_active_max_mm": 3.3
+       },
+       {
+        "top_stack_layer": 2,
+        "bottom_stack_layer": 3,
+        "top_user_layer": 2,
+        "bottom_user_layer": 1,
+        "n_pairs": 170,
+        "n_active": 170,
+        "active_area_mm2": 10.780280652125558,
+        "normal_force_N": 139.05132277129988,
+        "r_active_min_mm": 2.275,
+        "r_active_max_mm": 3.8
+       },
+       {
+        "top_stack_layer": 3,
+        "bottom_stack_layer": 4,
+        "top_user_layer": 1,
+        "bottom_user_layer": 0,
+        "n_pairs": 221,
+        "n_active": 221,
+        "active_area_mm2": 15.108697197071495,
+        "normal_force_N": 168.31701216311953,
+        "r_active_min_mm": 2.275,
+        "r_active_max_mm": 4.3
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "label": "face kn=1e+14",
+   "points": [
+    {
+     "v_mps": 0.1,
+     "F_N": 782.5112064007225,
+     "F_stack_N": 78.77606793922124,
+     "dp_MPa": 11.86100252604546,
+     "h_port_um": 20.74477105853711,
+     "converged": true,
+     "iterations": 7,
+     "contact": {
+      "mode": "face",
+      "band_mm": 0.28,
+      "n_pairs": 578,
+      "n_active": 527,
+      "active_area_mm2": 33.8647689205503,
+      "normal_force_N": 142.7427438584824,
+      "max_penetration_um": 0.4194212482767127,
+      "r_active_min_mm": 2.275,
+      "r_active_max_mm": 4.3,
+      "r_active_mean_mm": 3.0854838709677423,
+      "layer_pairs": [
+       {
+        "top_stack_layer": 0,
+        "bottom_stack_layer": 1,
+        "top_user_layer": 4,
+        "bottom_user_layer": 3,
+        "n_pairs": 68,
+        "n_active": 17,
+        "active_area_mm2": 1.0003281885753326,
+        "normal_force_N": 30.10437633637704,
+        "r_active_min_mm": 2.8,
+        "r_active_max_mm": 2.8
+       },
+       {
+        "top_stack_layer": 1,
+        "bottom_stack_layer": 2,
+        "top_user_layer": 3,
+        "bottom_user_layer": 2,
+        "n_pairs": 119,
+        "n_active": 119,
+        "active_area_mm2": 6.975462882777916,
+        "normal_force_N": 33.8390515027702,
+        "r_active_min_mm": 2.275,
+        "r_active_max_mm": 3.3
+       },
+       {
+        "top_stack_layer": 2,
+        "bottom_stack_layer": 3,
+        "top_user_layer": 2,
+        "bottom_user_layer": 1,
+        "n_pairs": 170,
+        "n_active": 170,
+        "active_area_mm2": 10.780280652125558,
+        "normal_force_N": 37.373499863431874,
+        "r_active_min_mm": 2.275,
+        "r_active_max_mm": 3.8
+       },
+       {
+        "top_stack_layer": 3,
+        "bottom_stack_layer": 4,
+        "top_user_layer": 1,
+        "bottom_user_layer": 0,
+        "n_pairs": 221,
+        "n_active": 221,
+        "active_area_mm2": 15.108697197071495,
+        "normal_force_N": 41.42581615590329,
+        "r_active_min_mm": 2.275,
+        "r_active_max_mm": 4.3
+       }
+      ]
+     }
+    },
+    {
+     "v_mps": 0.2,
+     "F_N": 1148.449145903972,
+     "F_stack_N": 115.77050328466991,
+     "dp_MPa": 17.407748424788807,
+     "h_port_um": 30.613670850322592,
+     "converged": true,
+     "iterations": 6,
+     "contact": {
+      "mode": "face",
+      "band_mm": 0.28,
+      "n_pairs": 578,
+      "n_active": 527,
+      "active_area_mm2": 33.8647689205503,
+      "normal_force_N": 225.90157020180092,
+      "max_penetration_um": 0.6560427256442668,
+      "r_active_min_mm": 2.275,
+      "r_active_max_mm": 4.3,
+      "r_active_mean_mm": 3.0854838709677423,
+      "layer_pairs": [
+       {
+        "top_stack_layer": 0,
+        "bottom_stack_layer": 1,
+        "top_user_layer": 4,
+        "bottom_user_layer": 3,
+        "n_pairs": 68,
+        "n_active": 17,
+        "active_area_mm2": 1.0003281885753326,
+        "normal_force_N": 47.308280188821314,
+        "r_active_min_mm": 2.8,
+        "r_active_max_mm": 2.8
+       },
+       {
+        "top_stack_layer": 1,
+        "bottom_stack_layer": 2,
+        "top_user_layer": 3,
+        "bottom_user_layer": 2,
+        "n_pairs": 119,
+        "n_active": 119,
+        "active_area_mm2": 6.975462882777916,
+        "normal_force_N": 53.45225210938154,
+        "r_active_min_mm": 2.275,
+        "r_active_max_mm": 3.3
+       },
+       {
+        "top_stack_layer": 2,
+        "bottom_stack_layer": 3,
+        "top_user_layer": 2,
+        "bottom_user_layer": 1,
+        "n_pairs": 170,
+        "n_active": 170,
+        "active_area_mm2": 10.780280652125558,
+        "normal_force_N": 59.26510301498285,
+        "r_active_min_mm": 2.275,
+        "r_active_max_mm": 3.8
+       },
+       {
+        "top_stack_layer": 3,
+        "bottom_stack_layer": 4,
+        "top_user_layer": 1,
+        "bottom_user_layer": 0,
+        "n_pairs": 221,
+        "n_active": 221,
+        "active_area_mm2": 15.108697197071495,
+        "normal_force_N": 65.8759348886152,
+        "r_active_min_mm": 2.275,
+        "r_active_max_mm": 4.3
+       }
+      ]
+     }
+    },
+    {
+     "v_mps": 0.4,
+     "F_N": 1801.4284929148664,
+     "F_stack_N": 181.94776493879934,
+     "dp_MPa": 27.30535707371279,
+     "h_port_um": 48.51696346444215,
+     "converged": true,
+     "iterations": 7,
+     "contact": {
+      "mode": "face",
+      "band_mm": 0.28,
+      "n_pairs": 578,
+      "n_active": 527,
+      "active_area_mm2": 33.8647689205503,
+      "normal_force_N": 377.3111721296476,
+      "max_penetration_um": 1.0896062752190416,
+      "r_active_min_mm": 2.275,
+      "r_active_max_mm": 4.3,
+      "r_active_mean_mm": 3.0854838709677423,
+      "layer_pairs": [
+       {
+        "top_stack_layer": 0,
+        "bottom_stack_layer": 1,
+        "top_user_layer": 4,
+        "bottom_user_layer": 3,
+        "n_pairs": 68,
+        "n_active": 17,
+        "active_area_mm2": 1.0003281885753326,
+        "normal_force_N": 78.81418822947558,
+        "r_active_min_mm": 2.8,
+        "r_active_max_mm": 2.8
+       },
+       {
+        "top_stack_layer": 1,
+        "bottom_stack_layer": 2,
+        "top_user_layer": 3,
+        "bottom_user_layer": 2,
+        "n_pairs": 119,
+        "n_active": 119,
+        "active_area_mm2": 6.975462882777916,
+        "normal_force_N": 89.21921720725969,
+        "r_active_min_mm": 2.275,
+        "r_active_max_mm": 3.3
+       },
+       {
+        "top_stack_layer": 2,
+        "bottom_stack_layer": 3,
+        "top_user_layer": 2,
+        "bottom_user_layer": 1,
+        "n_pairs": 170,
+        "n_active": 170,
+        "active_area_mm2": 10.780280652125558,
+        "normal_force_N": 99.06062217233789,
+        "r_active_min_mm": 2.275,
+        "r_active_max_mm": 3.8
+       },
+       {
+        "top_stack_layer": 3,
+        "bottom_stack_layer": 4,
+        "top_user_layer": 1,
+        "bottom_user_layer": 0,
+        "n_pairs": 221,
+        "n_active": 221,
+        "active_area_mm2": 15.108697197071495,
+        "normal_force_N": 110.21714452057452,
+        "r_active_min_mm": 2.275,
+        "r_active_max_mm": 4.3
+       }
+      ]
+     }
+    },
+    {
+     "v_mps": 0.6,
+     "F_N": 2410.754380758131,
+     "F_stack_N": 243.85345112164623,
+     "dp_MPa": 36.54128345505692,
+     "h_port_um": 63.369593589976034,
+     "converged": true,
+     "iterations": 8,
+     "contact": {
+      "mode": "face",
+      "band_mm": 0.28,
+      "n_pairs": 578,
+      "n_active": 527,
+      "active_area_mm2": 33.8647689205503,
+      "normal_force_N": 491.7566057006916,
+      "max_penetration_um": 1.4181679028132,
+      "r_active_min_mm": 2.275,
+      "r_active_max_mm": 4.3,
+      "r_active_mean_mm": 3.0854838709677423,
+      "layer_pairs": [
+       {
+        "top_stack_layer": 0,
+        "bottom_stack_layer": 1,
+        "top_user_layer": 4,
+        "bottom_user_layer": 3,
+        "n_pairs": 68,
+        "n_active": 17,
+        "active_area_mm2": 1.0003281885753326,
+        "normal_force_N": 102.6586819209011,
+        "r_active_min_mm": 2.8,
+        "r_active_max_mm": 2.8
+       },
+       {
+        "top_stack_layer": 1,
+        "bottom_stack_layer": 2,
+        "top_user_layer": 3,
+        "bottom_user_layer": 2,
+        "n_pairs": 119,
+        "n_active": 119,
+        "active_area_mm2": 6.975462882777916,
+        "normal_force_N": 116.26319959003592,
+        "r_active_min_mm": 2.275,
+        "r_active_max_mm": 3.3
+       },
+       {
+        "top_stack_layer": 2,
+        "bottom_stack_layer": 3,
+        "top_user_layer": 2,
+        "bottom_user_layer": 1,
+        "n_pairs": 170,
+        "n_active": 170,
+        "active_area_mm2": 10.780280652125558,
+        "normal_force_N": 129.12983491257626,
+        "r_active_min_mm": 2.275,
+        "r_active_max_mm": 3.8
+       },
+       {
+        "top_stack_layer": 3,
+        "bottom_stack_layer": 4,
+        "top_user_layer": 1,
+        "bottom_user_layer": 0,
+        "n_pairs": 221,
+        "n_active": 221,
+        "active_area_mm2": 15.108697197071495,
+        "normal_force_N": 143.70488927717832,
+        "r_active_min_mm": 2.275,
+        "r_active_max_mm": 4.3
+       }
+      ]
+     }
+    },
+    {
+     "v_mps": 1.0,
+     "F_N": 3432.1006730762224,
+     "F_stack_N": 348.04747511910546,
+     "dp_MPa": 52.022455934200174,
+     "h_port_um": 89.55936493145308,
+     "converged": true,
+     "iterations": 8,
+     "contact": {
+      "mode": "face",
+      "band_mm": 0.28,
+      "n_pairs": 578,
+      "n_active": 527,
+      "active_area_mm2": 33.8647689205503,
+      "normal_force_N": 702.6661786821335,
+      "max_penetration_um": 2.024845294741487,
+      "r_active_min_mm": 2.275,
+      "r_active_max_mm": 4.3,
+      "r_active_mean_mm": 3.0854838709677423,
+      "layer_pairs": [
+       {
+        "top_stack_layer": 0,
+        "bottom_stack_layer": 1,
+        "top_user_layer": 4,
+        "bottom_user_layer": 3,
+        "n_pairs": 68,
+        "n_active": 17,
+        "active_area_mm2": 1.0003281885753326,
+        "normal_force_N": 146.64004302571243,
+        "r_active_min_mm": 2.8,
+        "r_active_max_mm": 2.8
+       },
+       {
+        "top_stack_layer": 1,
+        "bottom_stack_layer": 2,
+        "top_user_layer": 3,
+        "bottom_user_layer": 2,
+        "n_pairs": 119,
+        "n_active": 119,
+        "active_area_mm2": 6.975462882777916,
+        "normal_force_N": 166.1134391917583,
+        "r_active_min_mm": 2.275,
+        "r_active_max_mm": 3.3
+       },
+       {
+        "top_stack_layer": 2,
+        "bottom_stack_layer": 3,
+        "top_user_layer": 2,
+        "bottom_user_layer": 1,
+        "n_pairs": 170,
+        "n_active": 170,
+        "active_area_mm2": 10.780280652125558,
+        "normal_force_N": 184.52983927025673,
+        "r_active_min_mm": 2.275,
+        "r_active_max_mm": 3.8
+       },
+       {
+        "top_stack_layer": 3,
+        "bottom_stack_layer": 4,
+        "top_user_layer": 1,
+        "bottom_user_layer": 0,
+        "n_pairs": 221,
+        "n_active": 221,
+        "active_area_mm2": 15.108697197071495,
+        "normal_force_N": 205.38285719440606,
+        "r_active_min_mm": 2.275,
+        "r_active_max_mm": 4.3
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "label": "face kn=1e+16",
+   "points": [
+    {
+     "v_mps": 0.1,
+     "F_N": 795.093945246532,
+     "F_stack_N": 80.04174568265255,
+     "dp_MPa": 12.051726819849746,
+     "h_port_um": 20.593294951940667,
+     "converged": true,
+     "iterations": 7,
+     "contact": {
+      "mode": "face",
+      "band_mm": 0.28,
+      "n_pairs": 578,
+      "n_active": 443,
+      "active_area_mm2": 28.229582549456214,
+      "normal_force_N": 153.14577339830228,
+      "max_penetration_um": 0.004662735377243234,
+      "r_active_min_mm": 2.275,
+      "r_active_max_mm": 4.3,
+      "r_active_mean_mm": 3.0693566591422123,
+      "layer_pairs": [
+       {
+        "top_stack_layer": 0,
+        "bottom_stack_layer": 1,
+        "top_user_layer": 4,
+        "bottom_user_layer": 3,
+        "n_pairs": 68,
+        "n_active": 17,
+        "active_area_mm2": 1.0003281885753326,
+        "normal_force_N": 32.8347125974007,
+        "r_active_min_mm": 2.8,
+        "r_active_max_mm": 2.8
+       },
+       {
+        "top_stack_layer": 1,
+        "bottom_stack_layer": 2,
+        "top_user_layer": 3,
+        "bottom_user_layer": 2,
+        "n_pairs": 119,
+        "n_active": 74,
+        "active_area_mm2": 4.272902348373386,
+        "normal_force_N": 36.466761746781515,
+        "r_active_min_mm": 2.275,
+        "r_active_max_mm": 3.3
+       },
+       {
+        "top_stack_layer": 2,
+        "bottom_stack_layer": 3,
+        "top_user_layer": 2,
+        "bottom_user_layer": 1,
+        "n_pairs": 170,
+        "n_active": 138,
+        "active_area_mm2": 8.47888222824062,
+        "normal_force_N": 40.09891151880716,
+        "r_active_min_mm": 2.275,
+        "r_active_max_mm": 3.8
+       },
+       {
+        "top_stack_layer": 3,
+        "bottom_stack_layer": 4,
+        "top_user_layer": 1,
+        "bottom_user_layer": 0,
+        "n_pairs": 221,
+        "n_active": 214,
+        "active_area_mm2": 14.47746978426688,
+        "normal_force_N": 43.7453875353129,
+        "r_active_min_mm": 2.275,
+        "r_active_max_mm": 4.3
+       }
+      ]
+     }
+    },
+    {
+     "v_mps": 0.2,
+     "F_N": 1169.6915418909157,
+     "F_stack_N": 117.90897384101945,
+     "dp_MPa": 17.729732455687618,
+     "h_port_um": 30.45351474908883,
+     "converged": true,
+     "iterations": 6,
+     "contact": {
+      "mode": "face",
+      "band_mm": 0.28,
+      "n_pairs": 578,
+      "n_active": 441,
+      "active_area_mm2": 28.04923186008347,
+      "normal_force_N": 242.86188393487453,
+      "max_penetration_um": 0.007311679124449925,
+      "r_active_min_mm": 2.275,
+      "r_active_max_mm": 4.3,
+      "r_active_mean_mm": 3.0645313681027972,
+      "layer_pairs": [
+       {
+        "top_stack_layer": 0,
+        "bottom_stack_layer": 1,
+        "top_user_layer": 4,
+        "bottom_user_layer": 3,
+        "n_pairs": 68,
+        "n_active": 17,
+        "active_area_mm2": 1.0003281885753326,
+        "normal_force_N": 51.75046357290631,
+        "r_active_min_mm": 2.8,
+        "r_active_max_mm": 2.8
+       },
+       {
+        "top_stack_layer": 1,
+        "bottom_stack_layer": 2,
+        "top_user_layer": 3,
+        "bottom_user_layer": 2,
+        "n_pairs": 119,
+        "n_active": 74,
+        "active_area_mm2": 4.272902348373386,
+        "normal_force_N": 57.72271996242733,
+        "r_active_min_mm": 2.275,
+        "r_active_max_mm": 3.3
+       },
+       {
+        "top_stack_layer": 2,
+        "bottom_stack_layer": 3,
+        "top_user_layer": 2,
+        "bottom_user_layer": 1,
+        "n_pairs": 170,
+        "n_active": 138,
+        "active_area_mm2": 8.47888222824062,
+        "normal_force_N": 63.695980637372045,
+        "r_active_min_mm": 2.275,
+        "r_active_max_mm": 3.8
+       },
+       {
+        "top_stack_layer": 3,
+        "bottom_stack_layer": 4,
+        "top_user_layer": 1,
+        "bottom_user_layer": 0,
+        "n_pairs": 221,
+        "n_active": 212,
+        "active_area_mm2": 14.29711909489413,
+        "normal_force_N": 69.69271976216882,
+        "r_active_min_mm": 2.275,
+        "r_active_max_mm": 4.3
+       }
+      ]
+     }
+    },
+    {
+     "v_mps": 0.4,
+     "F_N": 1836.718072094803,
+     "F_stack_N": 185.50368303364604,
+     "dp_MPa": 27.84026288000991,
+     "h_port_um": 48.28799080899433,
+     "converged": true,
+     "iterations": 7,
+     "contact": {
+      "mode": "face",
+      "band_mm": 0.28,
+      "n_pairs": 578,
+      "n_active": 443,
+      "active_area_mm2": 28.20049372858964,
+      "normal_force_N": 405.6527384786667,
+      "max_penetration_um": 0.012147174560898102,
+      "r_active_min_mm": 2.275,
+      "r_active_max_mm": 4.3,
+      "r_active_mean_mm": 3.0663468773513927,
+      "layer_pairs": [
+       {
+        "top_stack_layer": 0,
+        "bottom_stack_layer": 1,
+        "top_user_layer": 4,
+        "bottom_user_layer": 3,
+        "n_pairs": 68,
+        "n_active": 17,
+        "active_area_mm2": 1.0003281885753326,
+        "normal_force_N": 86.25527810162198,
+        "r_active_min_mm": 2.8,
+        "r_active_max_mm": 2.8
+       },
+       {
+        "top_stack_layer": 1,
+        "bottom_stack_layer": 2,
+        "top_user_layer": 3,
+        "bottom_user_layer": 2,
+        "n_pairs": 119,
+        "n_active": 74,
+        "active_area_mm2": 4.272902348373386,
+        "normal_force_N": 96.35288697271497,
+        "r_active_min_mm": 2.275,
+        "r_active_max_mm": 3.3
+       },
+       {
+        "top_stack_layer": 2,
+        "bottom_stack_layer": 3,
+        "top_user_layer": 2,
+        "bottom_user_layer": 1,
+        "n_pairs": 170,
+        "n_active": 140,
+        "active_area_mm2": 8.630144096746793,
+        "normal_force_N": 106.45263502334649,
+        "r_active_min_mm": 2.275,
+        "r_active_max_mm": 3.8
+       },
+       {
+        "top_stack_layer": 3,
+        "bottom_stack_layer": 4,
+        "top_user_layer": 1,
+        "bottom_user_layer": 0,
+        "n_pairs": 221,
+        "n_active": 212,
+        "active_area_mm2": 14.29711909489413,
+        "normal_force_N": 116.59193838098327,
+        "r_active_min_mm": 2.275,
+        "r_active_max_mm": 4.3
+       }
+      ]
+     }
+    },
+    {
+     "v_mps": 0.6,
+     "F_N": 2458.265953743523,
+     "F_stack_N": 248.64437426620694,
+     "dp_MPa": 37.26144552121849,
+     "h_port_um": 63.09131211443198,
+     "converged": true,
+     "iterations": 8,
+     "contact": {
+      "mode": "face",
+      "band_mm": 0.28,
+      "n_pairs": 578,
+      "n_active": 443,
+      "active_area_mm2": 28.20049372858964,
+      "normal_force_N": 528.9524045805828,
+      "max_penetration_um": 0.015818739719259955,
+      "r_active_min_mm": 2.275,
+      "r_active_max_mm": 4.3,
+      "r_active_mean_mm": 3.0663468773513927,
+      "layer_pairs": [
+       {
+        "top_stack_layer": 0,
+        "bottom_stack_layer": 1,
+        "top_user_layer": 4,
+        "bottom_user_layer": 3,
+        "n_pairs": 68,
+        "n_active": 17,
+        "active_area_mm2": 1.0003281885753326,
+        "normal_force_N": 112.41776508048355,
+        "r_active_min_mm": 2.8,
+        "r_active_max_mm": 2.8
+       },
+       {
+        "top_stack_layer": 1,
+        "bottom_stack_layer": 2,
+        "top_user_layer": 3,
+        "bottom_user_layer": 2,
+        "n_pairs": 119,
+        "n_active": 74,
+        "active_area_mm2": 4.272902348373386,
+        "normal_force_N": 125.62124659288946,
+        "r_active_min_mm": 2.275,
+        "r_active_max_mm": 3.3
+       },
+       {
+        "top_stack_layer": 2,
+        "bottom_stack_layer": 3,
+        "top_user_layer": 2,
+        "bottom_user_layer": 1,
+        "n_pairs": 170,
+        "n_active": 140,
+        "active_area_mm2": 8.630144096746793,
+        "normal_force_N": 138.82765482396889,
+        "r_active_min_mm": 2.275,
+        "r_active_max_mm": 3.8
+       },
+       {
+        "top_stack_layer": 3,
+        "bottom_stack_layer": 4,
+        "top_user_layer": 1,
+        "bottom_user_layer": 0,
+        "n_pairs": 221,
+        "n_active": 212,
+        "active_area_mm2": 14.29711909489413,
+        "normal_force_N": 152.08573808324093,
+        "r_active_min_mm": 2.275,
+        "r_active_max_mm": 4.3
+       }
+      ]
+     }
+    },
+    {
+     "v_mps": 1.0,
+     "F_N": 3500.701337035942,
+     "F_stack_N": 354.97359889051637,
+     "dp_MPa": 53.062278293112115,
+     "h_port_um": 89.18301016436314,
+     "converged": true,
+     "iterations": 8,
+     "contact": {
+      "mode": "face",
+      "band_mm": 0.28,
+      "n_pairs": 578,
+      "n_active": 443,
+      "active_area_mm2": 28.20049372858964,
+      "normal_force_N": 755.9360048155422,
+      "max_penetration_um": 0.022590245850961997,
+      "r_active_min_mm": 2.275,
+      "r_active_max_mm": 4.3,
+      "r_active_mean_mm": 3.0663468773513927,
+      "layer_pairs": [
+       {
+        "top_stack_layer": 0,
+        "bottom_stack_layer": 1,
+        "top_user_layer": 4,
+        "bottom_user_layer": 3,
+        "n_pairs": 68,
+        "n_active": 17,
+        "active_area_mm2": 1.0003281885753326,
+        "normal_force_N": 160.6155310689568,
+        "r_active_min_mm": 2.8,
+        "r_active_max_mm": 2.8
+       },
+       {
+        "top_stack_layer": 1,
+        "bottom_stack_layer": 2,
+        "top_user_layer": 3,
+        "bottom_user_layer": 2,
+        "n_pairs": 119,
+        "n_active": 74,
+        "active_area_mm2": 4.272902348373386,
+        "normal_force_N": 179.5133798990816,
+        "r_active_min_mm": 2.275,
+        "r_active_max_mm": 3.3
+       },
+       {
+        "top_stack_layer": 2,
+        "bottom_stack_layer": 3,
+        "top_user_layer": 2,
+        "bottom_user_layer": 1,
+        "n_pairs": 170,
+        "n_active": 140,
+        "active_area_mm2": 8.630144096746793,
+        "normal_force_N": 198.41551732653363,
+        "r_active_min_mm": 2.275,
+        "r_active_max_mm": 3.8
+       },
+       {
+        "top_stack_layer": 3,
+        "bottom_stack_layer": 4,
+        "top_user_layer": 1,
+        "bottom_user_layer": 0,
+        "n_pairs": 221,
+        "n_active": 212,
+        "active_area_mm2": 14.29711909489413,
+        "normal_force_N": 217.39157652097018,
+        "r_active_min_mm": 2.275,
+        "r_active_max_mm": 4.3
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "label": "face kn=1e+17",
+   "points": [
+    {
+     "v_mps": 0.1,
+     "F_N": 795.2282107769263,
+     "F_stack_N": 80.05525183661598,
+     "dp_MPa": 12.053761964882995,
+     "h_port_um": 20.59158786573364,
+     "converged": true,
+     "iterations": 7,
+     "contact": {
+      "mode": "face",
+      "band_mm": 0.28,
+      "n_pairs": 578,
+      "n_active": 460,
+      "active_area_mm2": 29.191649848335487,
+      "normal_force_N": 153.29743409013898,
+      "max_penetration_um": 0.000466842076488805,
+      "r_active_min_mm": 2.275,
+      "r_active_max_mm": 4.3,
+      "r_active_mean_mm": 3.0480797101449277,
+      "layer_pairs": [
+       {
+        "top_stack_layer": 0,
+        "bottom_stack_layer": 1,
+        "top_user_layer": 4,
+        "bottom_user_layer": 3,
+        "n_pairs": 68,
+        "n_active": 17,
+        "active_area_mm2": 1.0003281885753326,
+        "normal_force_N": 32.865016338615774,
+        "r_active_min_mm": 2.8,
+        "r_active_max_mm": 2.8
+       },
+       {
+        "top_stack_layer": 1,
+        "bottom_stack_layer": 2,
+        "top_user_layer": 3,
+        "bottom_user_layer": 2,
+        "n_pairs": 119,
+        "n_active": 85,
+        "active_area_mm2": 4.846161195344835,
+        "normal_force_N": 36.50352659200087,
+        "r_active_min_mm": 2.275,
+        "r_active_max_mm": 3.3
+       },
+       {
+        "top_stack_layer": 2,
+        "bottom_stack_layer": 3,
+        "top_user_layer": 2,
+        "bottom_user_layer": 1,
+        "n_pairs": 170,
+        "n_active": 142,
+        "active_area_mm2": 8.68733999077569,
+        "normal_force_N": 40.14345366124302,
+        "r_active_min_mm": 2.275,
+        "r_active_max_mm": 3.8
+       },
+       {
+        "top_stack_layer": 3,
+        "bottom_stack_layer": 4,
+        "top_user_layer": 1,
+        "bottom_user_layer": 0,
+        "n_pairs": 221,
+        "n_active": 216,
+        "active_area_mm2": 14.657820473639624,
+        "normal_force_N": 43.785437498279336,
+        "r_active_min_mm": 2.275,
+        "r_active_max_mm": 4.3
+       }
+      ]
+     }
+    },
+    {
+     "v_mps": 0.2,
+     "F_N": 1169.9302318714986,
+     "F_stack_N": 117.9330041908164,
+     "dp_MPa": 17.733350426190118,
+     "h_port_um": 30.451936102466853,
+     "converged": true,
+     "iterations": 6,
+     "contact": {
+      "mode": "face",
+      "band_mm": 0.28,
+      "n_pairs": 578,
+      "n_active": 456,
+      "active_area_mm2": 28.83094846958999,
+      "normal_force_N": 243.11448428012352,
+      "max_penetration_um": 0.0007320898314683874,
+      "r_active_min_mm": 2.275,
+      "r_active_max_mm": 4.3,
+      "r_active_mean_mm": 3.038559941520468,
+      "layer_pairs": [
+       {
+        "top_stack_layer": 0,
+        "bottom_stack_layer": 1,
+        "top_user_layer": 4,
+        "bottom_user_layer": 3,
+        "n_pairs": 68,
+        "n_active": 17,
+        "active_area_mm2": 1.0003281885753326,
+        "normal_force_N": 51.80081802164075,
+        "r_active_min_mm": 2.8,
+        "r_active_max_mm": 2.8
+       },
+       {
+        "top_stack_layer": 1,
+        "bottom_stack_layer": 2,
+        "top_user_layer": 3,
+        "bottom_user_layer": 2,
+        "n_pairs": 119,
+        "n_active": 85,
+        "active_area_mm2": 4.846161195344835,
+        "normal_force_N": 57.78439245007511,
+        "r_active_min_mm": 2.275,
+        "r_active_max_mm": 3.3
+       },
+       {
+        "top_stack_layer": 2,
+        "bottom_stack_layer": 3,
+        "top_user_layer": 2,
+        "bottom_user_layer": 1,
+        "n_pairs": 170,
+        "n_active": 142,
+        "active_area_mm2": 8.68733999077569,
+        "normal_force_N": 63.77015389356406,
+        "r_active_min_mm": 2.275,
+        "r_active_max_mm": 3.8
+       },
+       {
+        "top_stack_layer": 3,
+        "bottom_stack_layer": 4,
+        "top_user_layer": 1,
+        "bottom_user_layer": 0,
+        "n_pairs": 221,
+        "n_active": 212,
+        "active_area_mm2": 14.29711909489413,
+        "normal_force_N": 69.7591199148436,
+        "r_active_min_mm": 2.275,
+        "r_active_max_mm": 4.3
+       }
+      ]
+     }
+    },
+    {
+     "v_mps": 0.4,
+     "F_N": 1837.121988956739,
+     "F_stack_N": 185.54438425741864,
+     "dp_MPa": 27.846385295740887,
+     "h_port_um": 48.28590886775679,
+     "converged": true,
+     "iterations": 7,
+     "contact": {
+      "mode": "face",
+      "band_mm": 0.28,
+      "n_pairs": 578,
+      "n_active": 456,
+      "active_area_mm2": 28.83094846958999,
+      "normal_force_N": 406.07783900955553,
+      "max_penetration_um": 0.00121625722442062,
+      "r_active_min_mm": 2.275,
+      "r_active_max_mm": 4.3,
+      "r_active_mean_mm": 3.038559941520468,
+      "layer_pairs": [
+       {
+        "top_stack_layer": 0,
+        "bottom_stack_layer": 1,
+        "top_user_layer": 4,
+        "bottom_user_layer": 3,
+        "n_pairs": 68,
+        "n_active": 17,
+        "active_area_mm2": 1.0003281885753326,
+        "normal_force_N": 86.34010915742039,
+        "r_active_min_mm": 2.8,
+        "r_active_max_mm": 2.8
+       },
+       {
+        "top_stack_layer": 1,
+        "bottom_stack_layer": 2,
+        "top_user_layer": 3,
+        "bottom_user_layer": 2,
+        "n_pairs": 119,
+        "n_active": 85,
+        "active_area_mm2": 4.846161195344835,
+        "normal_force_N": 96.45699255812977,
+        "r_active_min_mm": 2.275,
+        "r_active_max_mm": 3.3
+       },
+       {
+        "top_stack_layer": 2,
+        "bottom_stack_layer": 3,
+        "top_user_layer": 2,
+        "bottom_user_layer": 1,
+        "n_pairs": 170,
+        "n_active": 142,
+        "active_area_mm2": 8.68733999077569,
+        "normal_force_N": 106.57747931636035,
+        "r_active_min_mm": 2.275,
+        "r_active_max_mm": 3.8
+       },
+       {
+        "top_stack_layer": 3,
+        "bottom_stack_layer": 4,
+        "top_user_layer": 1,
+        "bottom_user_layer": 0,
+        "n_pairs": 221,
+        "n_active": 212,
+        "active_area_mm2": 14.29711909489413,
+        "normal_force_N": 116.70325797764497,
+        "r_active_min_mm": 2.275,
+        "r_active_max_mm": 4.3
+       }
+      ]
+     }
+    },
+    {
+     "v_mps": 0.6,
+     "F_N": 2458.8109980600657,
+     "F_stack_N": 248.69933527761353,
+     "dp_MPa": 37.269707092378674,
+     "h_port_um": 63.088885650287516,
+     "converged": true,
+     "iterations": 8,
+     "contact": {
+      "mode": "face",
+      "band_mm": 0.28,
+      "n_pairs": 578,
+      "n_active": 456,
+      "active_area_mm2": 28.83094846958999,
+      "normal_force_N": 529.5108169174628,
+      "max_penetration_um": 0.0015838914429527277,
+      "r_active_min_mm": 2.275,
+      "r_active_max_mm": 4.3,
+      "r_active_mean_mm": 3.038559941520468,
+      "layer_pairs": [
+       {
+        "top_stack_layer": 0,
+        "bottom_stack_layer": 1,
+        "top_user_layer": 4,
+        "bottom_user_layer": 3,
+        "n_pairs": 68,
+        "n_active": 17,
+        "active_area_mm2": 1.0003281885753326,
+        "normal_force_N": 112.5292798601824,
+        "r_active_min_mm": 2.8,
+        "r_active_max_mm": 2.8
+       },
+       {
+        "top_stack_layer": 1,
+        "bottom_stack_layer": 2,
+        "top_user_layer": 3,
+        "bottom_user_layer": 2,
+        "n_pairs": 119,
+        "n_active": 85,
+        "active_area_mm2": 4.846161195344835,
+        "normal_force_N": 125.75807448174605,
+        "r_active_min_mm": 2.275,
+        "r_active_max_mm": 3.3
+       },
+       {
+        "top_stack_layer": 2,
+        "bottom_stack_layer": 3,
+        "top_user_layer": 2,
+        "bottom_user_layer": 1,
+        "n_pairs": 170,
+        "n_active": 142,
+        "active_area_mm2": 8.68733999077569,
+        "normal_force_N": 138.99155207368892,
+        "r_active_min_mm": 2.275,
+        "r_active_max_mm": 3.8
+       },
+       {
+        "top_stack_layer": 3,
+        "bottom_stack_layer": 4,
+        "top_user_layer": 1,
+        "bottom_user_layer": 0,
+        "n_pairs": 221,
+        "n_active": 212,
+        "active_area_mm2": 14.29711909489413,
+        "normal_force_N": 152.23191050184545,
+        "r_active_min_mm": 2.275,
+        "r_active_max_mm": 4.3
+       }
+      ]
+     }
+    },
+    {
+     "v_mps": 1.0,
+     "F_N": 3501.490009320334,
+     "F_stack_N": 355.0532247547881,
+     "dp_MPa": 53.074232682877884,
+     "h_port_um": 89.179817271276,
+     "converged": true,
+     "iterations": 8,
+     "contact": {
+      "mode": "face",
+      "band_mm": 0.28,
+      "n_pairs": 578,
+      "n_active": 456,
+      "active_area_mm2": 28.83094846958999,
+      "normal_force_N": 756.7361626486822,
+      "max_penetration_um": 0.002261912104167975,
+      "r_active_min_mm": 2.275,
+      "r_active_max_mm": 4.3,
+      "r_active_mean_mm": 3.038559941520468,
+      "layer_pairs": [
+       {
+        "top_stack_layer": 0,
+        "bottom_stack_layer": 1,
+        "top_user_layer": 4,
+        "bottom_user_layer": 3,
+        "n_pairs": 68,
+        "n_active": 17,
+        "active_area_mm2": 1.0003281885753326,
+        "normal_force_N": 160.77537677066647,
+        "r_active_min_mm": 2.8,
+        "r_active_max_mm": 2.8
+       },
+       {
+        "top_stack_layer": 1,
+        "bottom_stack_layer": 2,
+        "top_user_layer": 3,
+        "bottom_user_layer": 2,
+        "n_pairs": 119,
+        "n_active": 85,
+        "active_area_mm2": 4.846161195344835,
+        "normal_force_N": 179.7095098565652,
+        "r_active_min_mm": 2.275,
+        "r_active_max_mm": 3.3
+       },
+       {
+        "top_stack_layer": 2,
+        "bottom_stack_layer": 3,
+        "top_user_layer": 2,
+        "bottom_user_layer": 1,
+        "n_pairs": 170,
+        "n_active": 142,
+        "active_area_mm2": 8.68733999077569,
+        "normal_force_N": 198.6503227670329,
+        "r_active_min_mm": 2.275,
+        "r_active_max_mm": 3.8
+       },
+       {
+        "top_stack_layer": 3,
+        "bottom_stack_layer": 4,
+        "top_user_layer": 1,
+        "bottom_user_layer": 0,
+        "n_pairs": 221,
+        "n_active": 212,
+        "active_area_mm2": 14.29711909489413,
+        "normal_force_N": 217.60095325441767,
+        "r_active_min_mm": 2.275,
+        "r_active_max_mm": 4.3
+       }
+      ]
+     }
+    }
+   ]
+  }
+ ]
+}

@@ -93,7 +93,9 @@ class LayeredStack:
                  clamp_radius_mm: float | None = None,
                  k_n: float = 1e15, max_outer_iter: int = 20,
                  nl: bool = False, follower: bool = False,
-                 sector: int = 1, load_layer: int = 0):
+                 sector: int = 1, load_layer: int = 0,
+                 contact_mode: str = "face",
+                 contact_band_mm: float | None = None):
         self.layers = [l if isinstance(l, ShimLayer) else ShimLayer(*_triple(l))
                        for l in layers]
         if not self.layers:
@@ -108,6 +110,16 @@ class LayeredStack:
         # 受压层：默认 0（最上层，经典"顶片受压"用法）；
         # FlowSolver 用 layers[0]=贴活塞第1片的约定，会反转后令 load_layer=最底层。
         self.load_layer = int(load_layer)
+        # 接触模型实验开关：face=全节点面接触（默认）；outer_edge=只允许
+        # 外缘窄带接触，近似 ReStackor 的"外缘接触"假设；none=无接触。
+        mode = str(contact_mode or "face").lower()
+        if mode not in ("face", "outer_edge", "none"):
+            raise ValueError("contact_mode 必须是 face/outer_edge/none")
+        self.contact_mode = mode
+        self.contact_band_mm = (None if contact_band_mm is None
+                                else float(contact_band_mm))
+        if self.contact_band_mm is not None and self.contact_band_mm < 0:
+            raise ValueError("contact_band_mm 必须 >= 0")
 
         clamp_mm = (clamp_radius_mm if clamp_radius_mm is not None
                     else min(l.d_in_mm for l in self.layers) / 2.0)
@@ -282,7 +294,17 @@ class LayeredStack:
                   np.repeat(self.mesh["area_e"] / 4.0, 4))
         self.area_node = area_node
         ct, cb, w, ar = [], [], [], []
+        ct_layer, ct_node = [], []
+        mode = getattr(self, "contact_mode", "face")
+        band = self.contact_band_mm
+        if band is None:
+            band = 0.10 * min(l.b_m for l in self.layers)
+        else:
+            band = float(band) * 1e-3
+        self.contact_band_used_m = float(band)
         for i in range(len(self.layers) - 1):
+            if mode == "none":
+                break
             a, b = self.loc[i], self.loc[i + 1]
             both = np.where((a >= 0) & (b >= 0))[0]
             # 排除固支节点
@@ -290,15 +312,24 @@ class LayeredStack:
                 r_in = max(self.clamp_m, self.layers[i2].a_m)
                 ir = int(np.argmin(np.abs(self.r_nodes - r_in)))
                 both = both[both // self.n_theta_nodes != ir]
+            if mode == "outer_edge":
+                r_edge = min(self.layers[i].b_m, self.layers[i + 1].b_m)
+                r_lo = max(self.clamp_m, r_edge - band)
+                r_ir = self.r_nodes[both // self.n_theta_nodes]
+                both = both[r_ir >= r_lo - 1e-15]
             for n in both:
                 ct.append(self.ldof[i][n, 2])
                 cb.append(self.ldof[i + 1][n, 2])
                 w.append(self.k_n * area_node[n])
                 ar.append(area_node[n])
+                ct_layer.append(i)
+                ct_node.append(n)
         self.ct = np.asarray(ct, dtype=np.int64)
         self.cb = np.asarray(cb, dtype=np.int64)
         self.cw = np.asarray(w, dtype=float)
         self.carea = np.asarray(ar, dtype=float)
+        self.contact_layer = np.asarray(ct_layer, dtype=np.int64)
+        self.contact_node = np.asarray(ct_node, dtype=np.int64)
         self.n_pairs = len(self.ct)
 
         # ---- 线性求解缓存（nl=False 时弹性刚度与载荷/接触状态无关）----
@@ -861,6 +892,57 @@ class LayeredStack:
         return dict(ct=self.ct, cb=self.cb, gap=self._gap, active=self.active,
                     pressure=q, force=q * self.carea,
                     area=self.carea)
+
+    def contact_summary(self) -> dict:
+        """实验诊断用：接触对数量/活动面积/法向力/活动半径/穿透."""
+        st = self.contact_state()
+        n = int(self.n_pairs)
+        n_layers = len(self.layers)
+        if n == 0:
+            return dict(mode=self.contact_mode,
+                        band_mm=self.contact_band_used_m * 1e3,
+                        n_pairs=0, n_active=0, active_area_mm2=0.0,
+                        normal_force_N=0.0, max_penetration_um=0.0,
+                        r_active_min_mm=None, r_active_max_mm=None,
+                        r_active_mean_mm=None, layer_pairs=[])
+        active = np.asarray(st["active"], dtype=bool)
+        gap = np.asarray(st["gap"], dtype=float)
+        force = np.asarray(st["force"], dtype=float)
+        area = np.asarray(st["area"], dtype=float)
+        r = self.r_nodes[self.contact_node // self.n_theta_nodes]
+        pair_ids = self.contact_layer
+        pairs = []
+        for i in range(n_layers - 1):
+            m = pair_ids == i
+            ma = m & active
+            pairs.append(dict(
+                top_stack_layer=i, bottom_stack_layer=i + 1,
+                top_user_layer=n_layers - 1 - i,
+                bottom_user_layer=n_layers - 2 - i,
+                n_pairs=int(m.sum()), n_active=int(ma.sum()),
+                active_area_mm2=float(area[ma].sum() * 1e6),
+                normal_force_N=float(force[ma].sum()),
+                r_active_min_mm=(None if not ma.any()
+                                 else float(r[ma].min() * 1e3)),
+                r_active_max_mm=(None if not ma.any()
+                                 else float(r[ma].max() * 1e3)),
+            ))
+        act = active
+        return dict(
+            mode=self.contact_mode,
+            band_mm=self.contact_band_used_m * 1e3,
+            n_pairs=n, n_active=int(active.sum()),
+            active_area_mm2=float(area[active].sum() * 1e6) if act.any() else 0.0,
+            normal_force_N=float(force[active].sum()) if act.any() else 0.0,
+            max_penetration_um=float((-gap[active]).max() * 1e6) if act.any() else 0.0,
+            r_active_min_mm=(None if not act.any()
+                             else float(r[act].min() * 1e3)),
+            r_active_max_mm=(None if not act.any()
+                             else float(r[act].max() * 1e3)),
+            r_active_mean_mm=(None if not act.any()
+                              else float(r[act].mean() * 1e3)),
+            layer_pairs=pairs,
+        )
 
 
 # ============================================================

@@ -721,6 +721,16 @@ POST /api/optimize/{job_id}/cancel    -> 请求在当前候选/目标点边界�
 * 轴对称 vK 与 2D 16×12 的最大力差实测 `≤0.65%`，均低于 1% 力验收门槛。
 * 相同输入复用进程内缓存：首次约 `8.35 s` 的低预算流程，第二次约 `0.004 s`。
 
+### 接触模型诊断（实验开关，默认不变）
+
+分层模型默认 `face` 全节点罚接触；为排查 ReStackor 小直径 C 几何的残差，`LayeredStack` 增加了仅用于实验的 `contact_mode`（`face`/`outer_edge`/`none`）、`contact_band_mm` 和 `k_n` 参数，并可通过 `build_stack(..., contact_mode=..., contact_band_mm=..., k_n=...)` 接入。诊断脚本：
+
+```bash
+python FlowSolver/contact_diagnostics.py --geometry C
+```
+
+输出 `paper_analysis/validation/contact_model_experiment.{md,json}`。12×12、C 几何结果：默认 `face` 8.58%；`outer_edge 0.5 mm` 9.87%、`0.25 mm` 17.78%；`none` 66.84%；`k_n=1e13/1e14/1e15/1e16/1e17` 为 14.33/8.70/8.58/8.56/8.56%。接触是必需承载路径，但把接触改得更像 ReStackor 的外缘接触反而更差，**接触模型形式不是 C 残差主因**；默认 `face`、`k_n=1e15` 不变。
+
 与 `RESTACKOR_SHIM_DAMPING_MODEL.md` 的逐章对齐、测试证据和缺口见
 [`../RESTACKOR_ALIGNMENT.md`](../RESTACKOR_ALIGNMENT.md)（每次实现后更新）。
 

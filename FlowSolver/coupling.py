@@ -171,7 +171,10 @@ def sector_plan(piston, spec: IterationSpec):
     return 1, n_theta
 
 
-def build_stack(layers_mm, piston, spec: IterationSpec) -> LayeredStack:
+def build_stack(layers_mm, piston, spec: IterationSpec,
+                contact_mode: str = "face",
+                contact_band_mm: float | None = None,
+                k_n: float | None = None) -> LayeredStack:
     """按阀片堆叠（mm）建分层模型；clamp = 活塞落座半径.
 
     扇区降维：载荷是 N 重周期（N 个均布窗口；轴对称载荷同样成立）时，
@@ -187,6 +190,9 @@ def build_stack(layers_mm, piston, spec: IterationSpec) -> LayeredStack:
     kernel = getattr(spec, "kernel", "layered2d")
     want_axisym = (kernel == "axisymmetric"
                    or (kernel == "auto" and not spec.window_load))
+    if contact_mode != "face":
+        # 接触模型实验只能在分层 2D 内核上做；轴对称快路径没有接触对。
+        want_axisym = False
     if want_axisym and kernel == "auto" and int(spec.n_radial) > 24:
         want_axisym = False
         fallback_reason = (
@@ -213,7 +219,10 @@ def build_stack(layers_mm, piston, spec: IterationSpec) -> LayeredStack:
                          n_theta=n_theta,
                          clamp_radius_mm=piston.seat_radius_mm,
                          nl=spec.nl, sector=sector,
-                         load_layer=len(layers) - 1)
+                         load_layer=len(layers) - 1,
+                         contact_mode=contact_mode,
+                         contact_band_mm=contact_band_mm,
+                         **({} if k_n is None else {"k_n": float(k_n)}))
     stack.kernel_path = "layered2d"
     stack.fallback_reason = fallback_reason
     return stack
