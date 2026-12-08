@@ -46,14 +46,12 @@ class PhysicsModelSpec:
       * dp_effective: F=Δp·A_force（旧行为）
       * paper_chambers: 压缩 F=Δp·A_p，回弹 F=Δp·A_eff
       * chamber_network: 准静态气室压力 p2/p1，F=S2p2−S1p1−F_static
-      * pressure_plus_channel: 压差力 + 径向槽道阻力积分（实验）
-      * pressure_plus_viscous: 压差力 + 黏性压降阻力（实验）
-      * pressure_drop_sum: 阀口/入口压降 + 槽道压降，再乘力面积
+      * pressure_drop_sum: 阀口/入口压降 + 槽道压降，再乘力面积（默认）
     """
 
     load_model: str = "legacy_full_land"
     flow_area_model: str = "min_normal"
-    force_model: str = "dp_effective"
+    force_model: str = "pressure_drop_sum"
     load_start_radius_mm: float | None = None
     # 仅 ports 载荷：径向压力权重 ∝ ((r-r_in)/(r_out-r_in))^power，
     # 按面积归一化保持总载荷不变；0=均匀（默认）。
@@ -69,7 +67,7 @@ class PhysicsModelSpec:
     def __post_init__(self):
         lm = str(self.load_model or "legacy_full_land").lower()
         fm = str(self.flow_area_model or "min_normal").lower()
-        om = str(self.force_model or "dp_effective").lower()
+        om = str(self.force_model or "pressure_drop_sum").lower()
         if lm not in LOAD_MODELS:
             raise ValueError(f"load_model 必须是 {', '.join(LOAD_MODELS)}")
         if fm not in FLOW_MODELS:
@@ -131,8 +129,6 @@ class PhysicsModelSpec:
             "dp_effective": "Δp·A_force",
             "paper_chambers": "论文腔室压力",
             "chamber_network": "准静态腔室压力",
-            "pressure_plus_channel": "压差+槽道阻力",
-            "pressure_plus_viscous": "压差+黏性阻力",
             "pressure_drop_sum": "压降分量叠加",
         }
         return (f"{names[self.load_model]} / {names[self.flow_area_model]} / "
@@ -279,5 +275,5 @@ class PhysicsModelSpec:
                        "载荷却是全环带，仅用于对照，不建议作为标定口径")
         if self.load_model == "paper_annulus" and self.force_model == "dp_effective":
             out.append("paper_annulus 配 dp_effective：载荷与力面积口径不一致，"
-                       "验证论文时建议同时选 paper_chambers")
+                       "验证论文时建议同时选 pressure_drop_sum")
         return out

@@ -142,13 +142,13 @@ def run(model: str, n_radial: int, n_theta: int, deck: float,
             # 阻尼力用活塞有效面积（压缩 Ap / 回弹 Aeff）。
             physics = cf.PhysicsModelSpec(
                 load_model="ports", flow_area_model="paper_perimeter",
-                force_model="paper_chambers", compression_area_mm2=area,
+                force_model="pressure_drop_sum", compression_area_mm2=area,
                 rebound_area_mm2=area)
         elif model == "port_ring":
             # 试验口径：把窗口载荷等效成 r_port 处的一圈等面积环带。
             physics = cf.PhysicsModelSpec(
                 load_model="port_ring", flow_area_model="paper_perimeter",
-                force_model="paper_chambers", compression_area_mm2=area,
+                force_model="pressure_drop_sum", compression_area_mm2=area,
                 rebound_area_mm2=area)
         elif model == "chamber":
             # P2 准静态腔室网络：p2/p1 由气室压力与阀压差给出。
@@ -159,7 +159,7 @@ def run(model: str, n_radial: int, n_theta: int, deck: float,
         else:
             physics = cf.PhysicsModelSpec(
                 load_model="ports", flow_area_model="min_normal",
-                force_model="dp_effective")
+                force_model="pressure_drop_sum")
         if force_model:
             from dataclasses import replace
             physics = replace(physics, force_model=force_model)
@@ -235,7 +235,7 @@ def main():
     ap.add_argument("--tag", default="",
                     help="输出文件名标签；默认 calibrated 或模型名")
     ap.add_argument("--force-model", default="",
-                    help="覆盖 physics.force_model（实验）")
+                    help="覆盖 physics.force_model（默认 pressure_drop_sum）")
     ap.add_argument("--warm-start", action="store_true",
                     help="逐点热启动（默认冷启动，避免停留到错误面积分支）")
     args = ap.parse_args()

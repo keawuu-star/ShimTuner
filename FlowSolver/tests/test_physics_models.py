@@ -97,6 +97,13 @@ class PhysicsModelTests(unittest.TestCase):
         self.assertAlmostEqual(area, 2 * math.pi * piston.r_outer_m() * 0.2e-3,
                                places=9)
 
+    def test_default_force_model_and_removed_experiments(self):
+        self.assertEqual(PhysicsModelSpec().force_model, "pressure_drop_sum")
+        with self.assertRaises(ValueError):
+            PhysicsModelSpec(force_model="pressure_plus_channel")
+        with self.assertRaises(ValueError):
+            PhysicsModelSpec(force_model="pressure_plus_viscous")
+
     def test_force_models(self):
         piston = _piston()
         fluid = cf.FluidSpec(rho=850, cSt=32)
@@ -122,12 +129,12 @@ class PhysicsModelTests(unittest.TestCase):
         fluid = cf.FluidSpec(rho=850, cSt=32)
         Q = piston.area_effective_m2() * 0.4
         gap = lambda r: _gap(r)
-        base = cf.solve_point(
-            Q, piston, fluid, gap, n_grid=200,
-            physics=PhysicsModelSpec(load_model="paper_annulus",
-                                     flow_area_model="paper_perimeter",
-                                     force_model="paper_chambers",
-                                     compression_area_mm2=300.6))
+        base = cf.solve_point(Q, piston, fluid, gap, n_grid=200,
+                              physics=PhysicsModelSpec(
+                                  load_model="paper_annulus",
+                                  flow_area_model="paper_perimeter",
+                                  force_model="dp_effective",
+                                  compression_area_mm2=300.6))
         summed = cf.solve_point(
             Q, piston, fluid, gap, n_grid=200,
             physics=PhysicsModelSpec(load_model="paper_annulus",
@@ -137,7 +144,7 @@ class PhysicsModelTests(unittest.TestCase):
         self.assertAlmostEqual(summed.F_damper, base.F_damper, places=9)
         self.assertAlmostEqual(
             summed.F_pressure_component_N + summed.F_channel_component_N,
-            summed.F_pressure_chambers_N, places=9)
+            summed.dp_total * summed.force_area_m2, places=9)
         self.assertGreater(summed.F_channel_component_N, 0.0)
 
     def test_service_iterate_paper_mode(self):

@@ -467,7 +467,7 @@ class FlowResult:
     F_channel_N: float = 0.0         # 径向槽道压力积分（诊断/叠加实验）
     F_pressure_component_N: float = 0.0  # 压差力分解：阀口/入口项
     F_channel_component_N: float = 0.0   # 压差力分解：槽道项
-    force_model: str = "dp_effective"
+    force_model: str = "pressure_drop_sum"
     F_pressure_chambers_N: float = 0.0
     F_damper_model: float = 0.0      # 当前 force_model 下的 F_damper
     # ---- 边界压力（表压，非腔室动态模型；供标准输出/调试）----
@@ -771,17 +771,16 @@ def solve_point(Q_m3s: float, piston: PistonSpec, fluid: FluidSpec,
     F_pressure_chambers = (p_up - p_back) * (
         A_p if str(direction).lower() != "rebound"
         else piston.area_effective_m2())
+    F_effective = dp_total * A_force
     if dp_total > 0.0:
-        F_pressure_component = F_pressure_chambers * (
+        F_pressure_component = F_effective * (
             (dp_curtain + dp_entry) / dp_total)
-        F_channel_component = F_pressure_chambers * (dp_channel / dp_total)
+        F_channel_component = F_effective * (dp_channel / dp_total)
     else:
         F_pressure_component = 0.0
         F_channel_component = 0.0
     chamber_result = None
-    if phys.force_model == "paper_chambers":
-        F_damper = F_pressure_chambers
-    elif phys.force_model == "chamber_network":
+    if phys.force_model == "chamber_network":
         chamber_result = chamber_mod.solve_chamber(
             piston, fluid, dp_total, str(direction).lower(),
             spec=chamber_mod.ChamberSpec(
@@ -790,17 +789,13 @@ def solve_point(Q_m3s: float, piston: PistonSpec, fluid: FluidSpec,
                 stroke_mm=phys.stroke_mm,
             ))
         F_damper = abs(chamber_result.force_dynamic_N)
-    elif phys.force_model == "pressure_drop_sum":
-        # 正确分解：先把阀口/入口压降与槽道压降相加，再乘一次力面积。
-        F_damper = F_pressure_component + F_channel_component
-    elif phys.force_model == "pressure_plus_channel":
-        # 实验口径：活塞两侧压差力 + 径向槽道黏性阻力积分。
-        F_damper = F_pressure_chambers + F_channel
-    elif phys.force_model == "pressure_plus_viscous":
-        # 实验口径：压差力 + 仅黏性压降对应的槽道阻力。
-        F_damper = F_pressure_chambers + abs(dp_visc) * A_force
+    elif phys.force_model == "paper_chambers":
+        # 论文腔室面积口径：压缩用 A_p、回弹用 A_eff。
+        F_damper = F_pressure_chambers
     else:
-        F_damper = dp_total * A_force
+        # 默认 pressure_drop_sum（等价 dp_effective）：
+        # 先叠加阀口/入口与槽道压降分量，再乘一次 A_force。
+        F_damper = F_pressure_component + F_channel_component
     if chamber_result is not None:
         p_compression = chamber_result.p_compression_Pa
         p_rebound = chamber_result.p_rebound_Pa

@@ -45,6 +45,11 @@ class ModelRegistryTest(unittest.TestCase):
         self.assertEqual(tuple(pm.FLOW_MODELS), mr.valid_ids("flow"))
         self.assertEqual(tuple(pm.FORCE_MODELS), mr.valid_ids("force"))
         self.assertEqual(mr.DEFAULTS["kernel"], "layered2d")
+        self.assertEqual(mr.DEFAULTS["force"], "pressure_drop_sum")
+        self.assertNotIn("pressure_plus_channel", mr.valid_ids("force"))
+        self.assertNotIn("pressure_plus_viscous", mr.valid_ids("force"))
+        with self.assertRaises(KeyError):
+            mr.get_model("pressure_plus_channel")
 
     def test_invalid_model_rejected(self):
         with self.assertRaises(KeyError):

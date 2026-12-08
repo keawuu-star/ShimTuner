@@ -150,7 +150,7 @@ def compare_reference(reference: list[RestackorPoint],
                       load_radial_power: float = 0.0,
                       flow_area_model: str = "min_normal",
                       entry_loss_k: float = 0.0,
-                      force_model: str = "dp_effective") -> SmallReferenceComparison:
+                      force_model: str = "pressure_drop_sum") -> SmallReferenceComparison:
     """Compare calibrated small-valve FlowSolver against ReStackor.
 
     Defaults come from ``SMALL_VALVE_CALIBRATION``; A/B/D are single-Cd fits,

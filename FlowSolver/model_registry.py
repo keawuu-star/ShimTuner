@@ -182,7 +182,7 @@ FORCE_MODELS = (
         label="Δp·A_force（旧）",
         summary="用总压降乘有效面积 A_force 得到阻尼力。",
         description="默认兼容口径；A_force 在 mid 模式为 A_eff、base 为 A_rod。",
-        status="default",
+        status="legacy",
     )),
     _add(ModelDescriptor(
         id="paper_chambers", category="force",
@@ -216,27 +216,11 @@ FORCE_MODELS = (
     )),
     _add(ModelDescriptor(
         id="pressure_drop_sum", category="force",
-        label="压差分量叠加（核验）",
+        label="压降分量叠加（默认）",
         summary="F=(Δp_阀口+Δp_槽道)·A_force，先加压力再乘面积。",
         description="按“活塞压差 + 流道阻力”正确叠加压力分量，"
-                    "避免把槽道力再加一次；结果与 paper_chambers 等价。",
-        status="experimental",
-    )),
-    _add(ModelDescriptor(
-        id="pressure_plus_viscous", category="force",
-        label="压差力+黏性阻力（实验）",
-        summary="F=(p_up−p_back)·A_force + |Δp_visc|·A_force。",
-        description="仅把径向槽道的黏性压降作为第二项；"
-                    "用于区分“槽道总压积分”和“黏性阻力”两种解释。",
-        status="experimental",
-    )),
-    _add(ModelDescriptor(
-        id="pressure_plus_channel", category="force",
-        label="压差力+槽道阻力（实验）",
-        summary="F=(p_up−p_back)·A_force + ∫(p−p_back)·2πr dr。",
-        description="按目标模型把活塞两侧压差力与径向槽道黏性阻力积分叠加；"
-                    "仅用于核验“两部分叠加”假设，不作为默认产品口径。",
-        status="experimental",
+                    "避免把槽道力再加一次；数值等价于 dp_effective。",
+        status="default",
     )),
 )
 
@@ -279,7 +263,7 @@ GROUPS: dict[str, tuple[ModelDescriptor, ...]] = {
 DEFAULTS = {
     "load": "legacy_full_land",
     "flow": "min_normal",
-    "force": "dp_effective",
+    "force": "pressure_drop_sum",
     "kernel": "layered2d",
 }
 
@@ -290,7 +274,7 @@ RECOMMENDED: tuple[dict[str, Any], ...] = (
         "label": "旧口径（默认）",
         "description": "全环带 + 最小法向 + Δp·A_force",
         "load": "legacy_full_land", "flow": "min_normal",
-        "force": "dp_effective", "kernel": "layered2d",
+        "force": "pressure_drop_sum", "kernel": "layered2d",
     },
     {
         "id": "paper_3port",
@@ -318,7 +302,7 @@ RECOMMENDED: tuple[dict[str, Any], ...] = (
         "label": "轴对称快路径",
         "description": "旧口径 + 轴对称内核（无窗口分布载荷时）",
         "load": "legacy_full_land", "flow": "min_normal",
-        "force": "dp_effective", "kernel": "axisymmetric",
+        "force": "pressure_drop_sum", "kernel": "axisymmetric",
     },
 )
 

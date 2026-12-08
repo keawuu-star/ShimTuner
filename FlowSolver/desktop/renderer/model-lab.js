@@ -25,7 +25,7 @@
   const SHORT = {
     legacy_full_land: '全环带', paper_annulus: '论文环', ports: '窗口',
     port_ring: '等面积环', min_normal: '最小法向', curtain: '帘幕',
-    paper_perimeter: '整圈外缘', dp_effective: 'Δp·A', paper_chambers: '腔室压力',
+    paper_perimeter: '整圈外缘', dp_effective: 'Δp·A', paper_chambers: '腔室压力(兼容)', pressure_drop_sum: '压降叠加',
     layered2d: '分层2D', axisymmetric: '轴对称', auto: '自动',
   };
 
@@ -113,7 +113,7 @@
     return {
       load: $id('labLoad')?.value || 'legacy_full_land',
       flow: $id('labFlow')?.value || 'min_normal',
-      force: $id('labForce')?.value || 'dp_effective',
+      force: $id('labForce')?.value || 'pressure_drop_sum',
       kernel: $id('labKernel')?.value || 'layered2d',
     };
   }

@@ -449,7 +449,7 @@ def _physics_from(inp) -> cf.PhysicsModelSpec:
         return cf.PhysicsModelSpec(
             load_model=load_model,
             flow_area_model=getattr(inp, "flow_area_model", "min_normal"),
-            force_model=getattr(inp, "force_model", "dp_effective"),
+            force_model=getattr(inp, "force_model", "pressure_drop_sum"),
             load_start_radius_mm=load_r0,
             compression_area_mm2=compression_area,
             rebound_area_mm2=getattr(inp, "rebound_area_mm2", None),

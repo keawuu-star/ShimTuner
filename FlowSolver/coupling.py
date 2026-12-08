@@ -116,7 +116,7 @@ class IterationSpec:
             physics = cf.PhysicsModelSpec(
                 load_model=load_model or "legacy_full_land",
                 flow_area_model=self.flow_area_model,
-                force_model=force_model or "dp_effective",
+                force_model=force_model or "pressure_drop_sum",
                 load_start_radius_mm=load_start_radius_mm,
                 compression_area_mm2=compression_area_mm2,
                 rebound_area_mm2=rebound_area_mm2)

@@ -323,12 +323,10 @@ write_csv([row], "result.csv")
 | | `ports` | 仅 N 个实际窗口扇区承压（周向等张角 + 径向窗口带） |
 | | `port_ring` | 把窗口面积等效为 `r_port` 处的一圈等面积环带（面积同 `ports`；试验口径） |
 | `flow_area_model` | `min_normal`（默认）/ `curtain` / `paper_perimeter` | `paper_perimeter` 为整圈外缘周向挠度积分（`A=r_out·Σh(θ)·Δθ`，不是单点 `2πa1h`） |
-| `force_model` | `dp_effective`（默认） | `F=Δp·A_force`（旧行为） |
-| | `paper_chambers` | 压缩 `F=Δp·A_p`、回弹 `F=Δp·A_eff`（论文 Eq.11 的稳态近似） |
+| `force_model` | `pressure_drop_sum`（默认） | 先叠加阀口/入口压降与槽道压降，再乘一次 `A_force` |
+| | `paper_chambers` | 论文腔室压力：压缩 `F=Δp·A_p`、回弹 `F=Δp·A_eff` |
+| | `dp_effective` | 旧兼容口径：总压降乘一次 `A_force` |
 | | `chamber_network` | P2 准静态腔室：气室绝热 p_gas、p2/p1、`F=A_p p2−A_eff p1−F_static`（实验口径） |
-| | `pressure_drop_sum` | 压降分量叠加：`F=(Δp_阀口/入口+Δp_槽道)·A_force`；与 `paper_chambers` 等价，仅显式拆分（实验口径） |
-| | `pressure_plus_channel` | 压差力 + 槽道压力积分，**会重复计数**，仅用于核验“两部分力相加”假设（实验口径） |
-| | `pressure_plus_viscous` | 压差力 + 黏性压降力，仅用于对照（实验口径） |
 | `load_start_radius_mm` / `compression_area_mm2` / `rebound_area_mm2` | 可选 | 显式给 `r0` 或 As；缺省由几何反算 |
 
 `/api/analyze` 放在 `physics{...}`；`/api/iterate` 的同名字段直接放在 `iterate{...}`。
@@ -337,14 +335,14 @@ write_csv([row], "result.csv")
 夹持区内的悬伸由夹持边界约束，不参与外伸段变形。
 
 **真实 3 窗口推荐组合**：`load_model=ports`、`flow_area_model=paper_perimeter`、
-`force_model=paper_chambers`（用户 3 窗口案例 v=0.4 m/s 时 F≈736.9 N/24×12，论文实验 860 N；12×12 约 712.7 N）。
+`force_model=pressure_drop_sum`（用户 3 窗口案例 v=0.4 m/s 时 F≈736.9 N/24×12，论文实验 860 N；12×12 约 712.7 N）。
 其中载荷只压 3 个窗口（300.6 mm²），但油从阀片整圈外缘流出，流通面积按整圈外缘周向挠度积分；
 `paper_annulus` 只是论文一维力法的等效环近似，不是真实 3 窗口的载荷形状。
 
 **“压差 + 流道阻力”核查**：正确形式是先加各段压降再乘一次力面积，
-`pressure_drop_sum` 与 `paper_chambers` 逐点相同；把槽道压力积分再当力加一次
-（`pressure_plus_channel`）会造成重复计数，论文 30 点略降到 6.90%（基准 6.84%），
-小直径 A/B/D 明显恶化。实验记录见
+`pressure_drop_sum` 是默认口径，数值等价 `dp_effective`；`paper_chambers` 保留论文面积口径。
+把槽道压力积分再当第二个力相加的 `pressure_plus_channel`/`pressure_plus_viscous` 曾用于核验，已从模型目录移除。
+该实验也表明小直径 A/B/D 明显恶化，因此两个错误口径已从模型目录移除。实验记录见
 [`../汇报/阻尼力两部分叠加核查.md`](../汇报/阻尼力两部分叠加核查.md)。
 
 ### 模型目录、接口与“模型实验台”（v1.3）
@@ -355,7 +353,7 @@ write_csv([row], "result.csv")
 ```text
 load   : legacy_full_land | paper_annulus | ports | port_ring
 flow   : min_normal | curtain | paper_perimeter
-force  : dp_effective | paper_chambers | chamber_network
+force  : pressure_drop_sum | paper_chambers | dp_effective | chamber_network
 kernel : layered2d | axisymmetric | auto
 ```
 

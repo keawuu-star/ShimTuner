@@ -88,7 +88,8 @@ class PhysicsInput(BaseModel):
                         "ports", "port_ring"] = "legacy_full_land"
     flow_area_model: Literal["min_normal", "curtain",
                              "paper_perimeter"] = "min_normal"
-    force_model: Literal["dp_effective", "paper_chambers", "chamber_network"] = "dp_effective"
+    force_model: Literal["dp_effective", "paper_chambers", "pressure_drop_sum",
+                             "chamber_network"] = "pressure_drop_sum"
     load_start_radius_mm: float | None = Field(default=None, gt=0, le=1000)
     compression_area_mm2: float | None = Field(default=None, gt=0, le=1e6)
     rebound_area_mm2: float | None = Field(default=None, gt=0, le=1e6)
@@ -148,7 +149,8 @@ class IterateParams(BaseModel):
     # P0 口径：默认 legacy 保持旧结果；paper/ports 用于对照与论文验证
     load_model: Literal["legacy_full_land", "paper_annulus",
                         "ports", "port_ring"] = "legacy_full_land"
-    force_model: Literal["dp_effective", "paper_chambers"] = "dp_effective"
+    force_model: Literal["dp_effective", "paper_chambers",
+                             "pressure_drop_sum", "chamber_network"] = "pressure_drop_sum"
     # 求解内核：layered2d（默认）/ axisymmetric（快路径）/ auto
     kernel: Literal["layered2d", "axisymmetric", "auto"] = "layered2d"
     load_start_radius_mm: float | None = Field(default=None, gt=0, le=1000)

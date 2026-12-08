@@ -214,7 +214,7 @@ function applyDefaults() {
   $('secLoad').checked = Boolean(it.window_load || it.sector_load);
   $('itLoadModel').value = it.load_model || 'legacy_full_land';
   $('itFlowModel').value = it.flow_area_model || 'min_normal';
-  $('itForceModel').value = it.force_model || 'dp_effective';
+  $('itForceModel').value = it.force_model || 'pressure_drop_sum';
   if ($('itKernel')) $('itKernel').value = it.kernel || 'layered2d';
   $('itCompArea').value = it.compression_area_mm2 ?? '';
   $('itLoadR0').value = it.load_start_radius_mm ?? '';

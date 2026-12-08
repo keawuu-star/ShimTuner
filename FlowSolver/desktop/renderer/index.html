@@ -180,9 +180,10 @@
               <option value="paper_perimeter">整圈外缘挠度积分</option>
             </select></label>
           <label class="field"><span>力口径</span>
-            <select id="itForceModel" title="dp_effective=Δp·A_force（旧）；paper_chambers=论文腔室压力；chamber_network=准静态腔室压力（P2 实验）">
-              <option value="dp_effective">Δp·A_force（旧）</option>
-              <option value="paper_chambers">论文有效面积（Ap/Aeff）</option>
+            <select id="itForceModel" title="pressure_drop_sum=压降分量叠加（默认）；dp_effective/paper_chambers=兼容旧口径；chamber_network=准静态腔室压力（P2 实验）">
+              <option value="pressure_drop_sum">压降分量叠加（默认）</option>
+              <option value="dp_effective">Δp·A_force（兼容）</option>
+              <option value="paper_chambers">论文有效面积（兼容）</option>
               <option value="chamber_network">准静态腔室压力（实验）</option>
             </select></label>
           <label class="field"><span>求解内核</span>
