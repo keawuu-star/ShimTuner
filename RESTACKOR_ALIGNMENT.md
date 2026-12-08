@@ -148,7 +148,7 @@ A_eff = min(A_outer, A_side)，其中 A_outer 为外缘弧长×间隙，A_side �
 | 2026-12-07 | `9744416` | 径向载荷权重诊断 `load_radial_power`（外缘加权，面积归一化，默认 0） | p=0 最优：A 3.81/B 6.18/C 11.08/D 6.06%；p≥.05 全部恶化；170+22 测试 | §10.7 否定“C 误差来自载荷径向集中”，C 转向接触/开阀局部模型 |
 | 2026-12-07 | `8db594b` | C 逐几何参考标定：`C_d=.52`、`load_scale=.70`，保存于 `SMALL_VALVE_CALIBRATION` | C 压缩 8.62%/RMSE 143.9 N（24×8）；A/B/D 仍 `load_scale=1.0` | §10.9；两参数仅参考，不进入生产默认 |
 | 2026-12-07 | `8db594b` | 参考对比默认网格 16×12→12×12（B 6 窗口 θ 需≥12），四几何总耗时 1.79→1.16 s | A 3.74/B 4.99/C 8.58/D 5.09%；平均 5.60%（16×12 为 5.68%） | §10.10；C 标定不变，D 略差、B 改善 |
-| 2026-12-08 | 本次提交 | 接触模型诊断：`contact_mode=face/outer_edge/none`、`k_n` 扫描；新增 `contact_diagnostics.py` 与 2 项回归测试 | C：face 8.58%、outer_edge .5 mm 9.87%、.25 mm 17.78%、none 66.84%；k_n≥1e15 8.56–8.58%；Fstack/Fshaft≈.101 vs ReStackor .049 | §10.11；接触模型形式非主因，默认不变，下一步查力/承压面积分配 |
+| 2026-12-08 | `7147e2f` | 接触模型诊断：`contact_mode=face/outer_edge/none`、`k_n` 扫描；新增 `contact_diagnostics.py` 与 2 项回归测试 | C：face 8.58%、outer_edge .5 mm 9.87%、.25 mm 17.78%、none 66.84%；k_n≥1e15 8.56–8.58%；Fstack/Fshaft≈.101 vs ReStackor .049 | §10.11；接触模型形式非主因，默认不变，下一步查力/承压面积分配 |
 
 ## ReStackor 小直径基线（2026-12-07）
 
