@@ -5,7 +5,7 @@
 > 规则：**每次实现/模型变更后，必须更新本文档**。新增版本记录、更新受影响章节、记录测试证据和新的缺口；
 > 未经验证的条目不得标为通过。
 
-- 当前代码基线：`f8fce2c`（2026-12-07）
+- 当前代码基线：`4b140ac`（2026-12-08）
 - 最近更新：2026-12-08
 - 总体结论：**Level 2 partial**。已实现最小法向候选流通面积、Fstack/Fshaft 分离、
   可选物理口径与统一模型目录/实验台；**不等价于 ReStackor 完整模型**。
@@ -151,6 +151,7 @@ A_eff = min(A_outer, A_side)，其中 A_outer 为外缘弧长×间隙，A_side �
 | 2026-12-08 | `7147e2f` | 接触模型诊断：`contact_mode=face/outer_edge/none`、`k_n` 扫描；新增 `contact_diagnostics.py` 与 2 项回归测试 | C：face 8.58%、outer_edge .5 mm 9.87%、.25 mm 17.78%、none 66.84%；k_n≥1e15 8.56–8.58%；Fstack/Fshaft≈.101 vs ReStackor .049 | §10.11；接触模型形式非主因，默认不变，下一步查力/承压面积分配 |
 | 2026-12-08 | `3446278` | 力分配核查：A/B/D 的 Fstack/Fshaft 约为 ReStackor 2.0–2.3×，C 1.44×；修正 `F_stack` 的 `load_scale` 报告口径（C 10.10%→7.08%） | `FlowSolver/force_allocation.py`、`汇报/力分配核查.md`、177+22 测试 | §10.12 力定义/施力模型差异；Fstack/Fshaft 不作标定目标 |
 | 2026-12-08 | `f8fce2c` | 阻尼力“压差+流道阻力”核查：新增 `pressure_drop_sum`/`pressure_plus_channel`/`pressure_plus_viscous` 实验口径 | 压降相加 6.84%（与基准逐点相同）；力相加 6.90%；黏性力相加 38.38%；小直径仅 C 压缩受益（9.17→4.89%） | §10.13；默认口径不变，压降相加正确、力相加重复计数 |
+| 2026-12-08 | `4b140ac` | 默认力口径切换为 `pressure_drop_sum`（与 `dp_effective` 数值等价）；删除 `pressure_plus_channel`/`pressure_plus_viscous` 的代码分支、模型目录、UI 选项 | 179+22 测试全过；默认 smoke F=2917.3 N、迭代 smoke F=193.5 N、模型实验台 smoke 通过 | §7.7/§10.13；`paper_chambers` 保留论文 A_p/A_eff 面积口径，`chamber_network` 保留实验口径 |
 
 ## ReStackor 小直径基线（2026-12-07）
 

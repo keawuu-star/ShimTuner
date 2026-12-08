@@ -105,9 +105,9 @@ python -m unittest discover -s tests -v # 后端回归 15 项
   `paper_validation.py` 提供论文 6 工况 30 点外部验证。详见
   [`FlowSolver/README.md`](FlowSolver/README.md) 与
   [`汇报/活塞3窗口物理核验.md`](汇报/活塞3窗口物理核验.md)。
-* **阻尼力两部分叠加核查**：压降先相加再乘力面积（`pressure_drop_sum`）与基准逐点相同（6.84%）；
-  把槽道压力积分当第二个力再加（`pressure_plus_channel`）重复计数，论文 30 点 6.90%，
-  小直径 A/B/D 明显恶化。详见
+* **阻尼力两部分叠加核查**：正确口径是压降先相加再乘力面积（`pressure_drop_sum`，默认），
+  与旧基准逐点相同（6.84%）；把槽道压力积分当第二个力相加会重复计数，小直径 A/B/D 明显恶化，
+  两个错误实验口径已从模型目录移除。详见
   [`汇报/阻尼力两部分叠加核查.md`](汇报/阻尼力两部分叠加核查.md)。
 * **模型接口与实验台（v1.3）**：`FlowSolver/model_registry.py` 统一登记
   load/flow/force/kernel 四类模型，`GET /api/models` 输出目录、参数与推荐组合；

@@ -541,7 +541,8 @@ def iterate(req) -> dict[str, Any]:
         dict(label="A_th", value=f"{fin.A_th*1e6:.2f} mm²",
              hint=f"v_port = {fin.v_port:.1f} m/s"),
     ]
-    if fin.load_model != "legacy_full_land" or fin.force_model != "dp_effective":
+    if (fin.load_model != "legacy_full_land"
+            or fin.force_model not in ("dp_effective", "pressure_drop_sum")):
         kpis.insert(1, dict(
             label="承压面积 · 载荷",
             value=f"{fin.load_area_m2*1e6:.1f} mm²",
@@ -584,7 +585,8 @@ def iterate(req) -> dict[str, Any]:
                         f"A_b={fin.A_bypass_m2*1e6:.3f} mm² · "
                         f"Q_main={fin.Q_m3s*1e6:.2f} / "
                         f"Q_bypass={fin.Q_bypass_m3s*1e6:.2f} mL/s")
-    if fin.load_model != "legacy_full_land" or fin.force_model != "dp_effective":
+    if (fin.load_model != "legacy_full_land"
+            or fin.force_model not in ("dp_effective", "pressure_drop_sum")):
         lines.insert(2, f"物理口径: {fin.load_model} / {fin.flow_area_model} / "
                         f"{fin.force_model} · 承压面积 "
                         f"{fin.load_area_m2*1e6:.1f} mm² · r0="
