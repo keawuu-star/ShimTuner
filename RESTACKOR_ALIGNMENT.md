@@ -152,6 +152,7 @@ A_eff = min(A_outer, A_side)，其中 A_outer 为外缘弧长×间隙，A_side �
 | 2026-12-08 | `3446278` | 力分配核查：A/B/D 的 Fstack/Fshaft 约为 ReStackor 2.0–2.3×，C 1.44×；修正 `F_stack` 的 `load_scale` 报告口径（C 10.10%→7.08%） | `FlowSolver/force_allocation.py`、`汇报/力分配核查.md`、177+22 测试 | §10.12 力定义/施力模型差异；Fstack/Fshaft 不作标定目标 |
 | 2026-12-08 | `f8fce2c` | 阻尼力“压差+流道阻力”核查：新增 `pressure_drop_sum`/`pressure_plus_channel`/`pressure_plus_viscous` 实验口径 | 压降相加 6.84%（与基准逐点相同）；力相加 6.90%；黏性力相加 38.38%；小直径仅 C 压缩受益（9.17→4.89%） | §10.13；默认口径不变，压降相加正确、力相加重复计数 |
 | 2026-12-08 | `4b140ac` | 默认力口径切换为 `pressure_drop_sum`（与 `dp_effective` 数值等价）；删除 `pressure_plus_channel`/`pressure_plus_viscous` 的代码分支、模型目录、UI 选项 | 179+22 测试全过；默认 smoke F=2917.3 N、迭代 smoke F=193.5 N、模型实验台 smoke 通过 | §7.7/§10.13；`paper_chambers` 保留论文 A_p/A_eff 面积口径，`chamber_network` 保留实验口径 |
+| 2026-12-08 | `a6a82ea` | 新增独立开阀压力 `opening_pressure_MPa`（默认 0；结构载荷扣除、总力不扣），API/UI/论文 CLI 接入 | 183+22 测试；默认 smoke 不变；论文 30 点 0/0.05/0.10/0.20/0.30 MPa = 6.84/9.73/14.47/24.91/35.20% | §10.14 当前定义恶化论文拟合，保留为可选实验项，需闭合分支/座面预紧模型 |
 
 ## ReStackor 小直径基线（2026-12-07）
 
