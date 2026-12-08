@@ -504,6 +504,12 @@ def iterate_point(v_mps: float, piston, fluid, stack: LayeredStack,
     for h in hist:
         h.pop("_d_m", None)
         h.pop("_alpha", None)
+    # 报告口径：结构载荷按 load_scale 缩放后，F_stack 也应使用同一缩放；
+    # 否则 C 几何（load_scale=0.70）的 Fstack 会按 1.0×载荷输出。
+    if abs(float(getattr(spec, "load_scale", 1.0)) - 1.0) > 1e-12:
+        scale = float(spec.load_scale)
+        fin.F_stack_N = fin.F_load_N * scale + fin.F_jet
+        fin.F_shim = fin.F_stack_N
     return dict(v_mps=float(v_mps), Q_m3s=Q, Q_rod_m3s=Q_rod, kin=kin,
                 w=w, res=fin, history=hist,
                 converged=converged, iterations=len(hist),
