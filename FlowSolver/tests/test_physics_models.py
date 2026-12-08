@@ -117,6 +117,29 @@ class PhysicsModelTests(unittest.TestCase):
                                paper.F_load_N + paper.F_jet, places=6)
         self.assertNotAlmostEqual(legacy.F_damper, paper.F_damper, places=3)
 
+    def test_pressure_drop_sum_is_additive(self):
+        piston = _piston()
+        fluid = cf.FluidSpec(rho=850, cSt=32)
+        Q = piston.area_effective_m2() * 0.4
+        gap = lambda r: _gap(r)
+        base = cf.solve_point(
+            Q, piston, fluid, gap, n_grid=200,
+            physics=PhysicsModelSpec(load_model="paper_annulus",
+                                     flow_area_model="paper_perimeter",
+                                     force_model="paper_chambers",
+                                     compression_area_mm2=300.6))
+        summed = cf.solve_point(
+            Q, piston, fluid, gap, n_grid=200,
+            physics=PhysicsModelSpec(load_model="paper_annulus",
+                                     flow_area_model="paper_perimeter",
+                                     force_model="pressure_drop_sum",
+                                     compression_area_mm2=300.6))
+        self.assertAlmostEqual(summed.F_damper, base.F_damper, places=9)
+        self.assertAlmostEqual(
+            summed.F_pressure_component_N + summed.F_channel_component_N,
+            summed.F_pressure_chambers_N, places=9)
+        self.assertGreater(summed.F_channel_component_N, 0.0)
+
     def test_service_iterate_paper_mode(self):
         from backend import service
         from backend.schemas import (FluidInput, IterateParams, IterateRequest,

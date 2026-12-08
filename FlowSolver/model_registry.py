@@ -214,6 +214,30 @@ FORCE_MODELS = (
         status="experimental",
         source="Skackauskas et al. 2017, Eq. 3/11",
     )),
+    _add(ModelDescriptor(
+        id="pressure_drop_sum", category="force",
+        label="压差分量叠加（核验）",
+        summary="F=(Δp_阀口+Δp_槽道)·A_force，先加压力再乘面积。",
+        description="按“活塞压差 + 流道阻力”正确叠加压力分量，"
+                    "避免把槽道力再加一次；结果与 paper_chambers 等价。",
+        status="experimental",
+    )),
+    _add(ModelDescriptor(
+        id="pressure_plus_viscous", category="force",
+        label="压差力+黏性阻力（实验）",
+        summary="F=(p_up−p_back)·A_force + |Δp_visc|·A_force。",
+        description="仅把径向槽道的黏性压降作为第二项；"
+                    "用于区分“槽道总压积分”和“黏性阻力”两种解释。",
+        status="experimental",
+    )),
+    _add(ModelDescriptor(
+        id="pressure_plus_channel", category="force",
+        label="压差力+槽道阻力（实验）",
+        summary="F=(p_up−p_back)·A_force + ∫(p−p_back)·2πr dr。",
+        description="按目标模型把活塞两侧压差力与径向槽道黏性阻力积分叠加；"
+                    "仅用于核验“两部分叠加”假设，不作为默认产品口径。",
+        status="experimental",
+    )),
 )
 
 # ---------------------------------------------------------------------------

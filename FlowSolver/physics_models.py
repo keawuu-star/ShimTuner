@@ -46,6 +46,9 @@ class PhysicsModelSpec:
       * dp_effective: F=Δp·A_force（旧行为）
       * paper_chambers: 压缩 F=Δp·A_p，回弹 F=Δp·A_eff
       * chamber_network: 准静态气室压力 p2/p1，F=S2p2−S1p1−F_static
+      * pressure_plus_channel: 压差力 + 径向槽道阻力积分（实验）
+      * pressure_plus_viscous: 压差力 + 黏性压降阻力（实验）
+      * pressure_drop_sum: 阀口/入口压降 + 槽道压降，再乘力面积
     """
 
     load_model: str = "legacy_full_land"
@@ -128,6 +131,9 @@ class PhysicsModelSpec:
             "dp_effective": "Δp·A_force",
             "paper_chambers": "论文腔室压力",
             "chamber_network": "准静态腔室压力",
+            "pressure_plus_channel": "压差+槽道阻力",
+            "pressure_plus_viscous": "压差+黏性阻力",
+            "pressure_drop_sum": "压降分量叠加",
         }
         return (f"{names[self.load_model]} / {names[self.flow_area_model]} / "
                 f"{names[self.force_model]}")

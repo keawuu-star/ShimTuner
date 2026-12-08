@@ -123,7 +123,8 @@ def _fixed_area(params: dict | None, case_name: str) -> float:
 
 
 def run(model: str, n_radial: int, n_theta: int, deck: float,
-        params: dict | None = None, warm_start: bool = False):
+        params: dict | None = None, warm_start: bool = False,
+        force_model: str | None = None):
     fluid = cf.FluidSpec(rho=860.0, T_C=20.0, KV40=32.0,
                          KV100=5.5, VI=100.0)
     rows = []
@@ -159,6 +160,9 @@ def run(model: str, n_radial: int, n_theta: int, deck: float,
             physics = cf.PhysicsModelSpec(
                 load_model="ports", flow_area_model="min_normal",
                 force_model="dp_effective")
+        if force_model:
+            from dataclasses import replace
+            physics = replace(physics, force_model=force_model)
         C_d = float(params["C_d_comp"]) if params else 0.7
         C_d_reb = float(params["C_d_reb"]) if params else None
         c_d_open = None
@@ -230,6 +234,8 @@ def main():
     ap.add_argument("--out", default=str(ROOT / "paper_analysis" / "validation"))
     ap.add_argument("--tag", default="",
                     help="输出文件名标签；默认 calibrated 或模型名")
+    ap.add_argument("--force-model", default="",
+                    help="覆盖 physics.force_model（实验）")
     ap.add_argument("--warm-start", action="store_true",
                     help="逐点热启动（默认冷启动，避免停留到错误面积分支）")
     args = ap.parse_args()
@@ -238,7 +244,8 @@ def main():
         raw = json.loads(Path(args.params).read_text(encoding="utf-8"))
         params = raw.get("params", raw)
     rows = run(args.model, args.n_radial, args.n_theta, args.deck,
-               params=params, warm_start=args.warm_start)
+               params=params, warm_start=args.warm_start,
+               force_model=args.force_model or None)
     outdir = Path(args.out)
     outdir.mkdir(parents=True, exist_ok=True)
     tag = args.tag or ("calibrated" if params else args.model)

@@ -464,6 +464,9 @@ class FlowResult:
     load_area_m2: float = 0.0        # 实际承压面积（不是全环带）
     load_start_radius_m: float = 0.0  # paper 模式的 r0
     F_load_N: float = 0.0            # p_up × 承压面积
+    F_channel_N: float = 0.0         # 径向槽道压力积分（诊断/叠加实验）
+    F_pressure_component_N: float = 0.0  # 压差力分解：阀口/入口项
+    F_channel_component_N: float = 0.0   # 压差力分解：槽道项
     force_model: str = "dp_effective"
     F_pressure_chambers_N: float = 0.0
     F_damper_model: float = 0.0      # 当前 force_model 下的 F_damper
@@ -768,6 +771,13 @@ def solve_point(Q_m3s: float, piston: PistonSpec, fluid: FluidSpec,
     F_pressure_chambers = (p_up - p_back) * (
         A_p if str(direction).lower() != "rebound"
         else piston.area_effective_m2())
+    if dp_total > 0.0:
+        F_pressure_component = F_pressure_chambers * (
+            (dp_curtain + dp_entry) / dp_total)
+        F_channel_component = F_pressure_chambers * (dp_channel / dp_total)
+    else:
+        F_pressure_component = 0.0
+        F_channel_component = 0.0
     chamber_result = None
     if phys.force_model == "paper_chambers":
         F_damper = F_pressure_chambers
@@ -780,6 +790,15 @@ def solve_point(Q_m3s: float, piston: PistonSpec, fluid: FluidSpec,
                 stroke_mm=phys.stroke_mm,
             ))
         F_damper = abs(chamber_result.force_dynamic_N)
+    elif phys.force_model == "pressure_drop_sum":
+        # 正确分解：先把阀口/入口压降与槽道压降相加，再乘一次力面积。
+        F_damper = F_pressure_component + F_channel_component
+    elif phys.force_model == "pressure_plus_channel":
+        # 实验口径：活塞两侧压差力 + 径向槽道黏性阻力积分。
+        F_damper = F_pressure_chambers + F_channel
+    elif phys.force_model == "pressure_plus_viscous":
+        # 实验口径：压差力 + 仅黏性压降对应的槽道阻力。
+        F_damper = F_pressure_chambers + abs(dp_visc) * A_force
     else:
         F_damper = dp_total * A_force
     if chamber_result is not None:
@@ -832,7 +851,10 @@ def solve_point(Q_m3s: float, piston: PistonSpec, fluid: FluidSpec,
         Re=Re, r_m=r, h_m=h_raw, p_pa=p, u_mps=u, warnings=warn,
         physics_model=phys.to_dict(), load_model=phys.load_model,
         load_area_m2=load_area, load_start_radius_m=r_load_start,
-        F_load_N=F_load, force_model=phys.force_model,
+        F_load_N=F_load, F_channel_N=F_channel,
+        F_pressure_component_N=F_pressure_component,
+        F_channel_component_N=F_channel_component,
+        force_model=phys.force_model,
         F_pressure_chambers_N=F_pressure_chambers,
         F_damper_model=F_damper,
         p_compression_Pa=p_compression,
