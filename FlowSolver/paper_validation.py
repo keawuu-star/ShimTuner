@@ -124,7 +124,7 @@ def _fixed_area(params: dict | None, case_name: str) -> float:
 
 def run(model: str, n_radial: int, n_theta: int, deck: float,
         params: dict | None = None, warm_start: bool = False,
-        force_model: str | None = None):
+        force_model: str | None = None, opening_pressure: float = 0.0):
     fluid = cf.FluidSpec(rho=860.0, T_C=20.0, KV40=32.0,
                          KV100=5.5, VI=100.0)
     rows = []
@@ -160,9 +160,11 @@ def run(model: str, n_radial: int, n_theta: int, deck: float,
             physics = cf.PhysicsModelSpec(
                 load_model="ports", flow_area_model="min_normal",
                 force_model="pressure_drop_sum")
-        if force_model:
+        if force_model or float(opening_pressure) > 0.0:
             from dataclasses import replace
-            physics = replace(physics, force_model=force_model)
+            physics = replace(
+                physics, force_model=force_model or physics.force_model,
+                opening_pressure_MPa=float(opening_pressure))
         C_d = float(params["C_d_comp"]) if params else 0.7
         C_d_reb = float(params["C_d_reb"]) if params else None
         c_d_open = None
@@ -238,6 +240,8 @@ def main():
                     help="覆盖 physics.force_model（默认 pressure_drop_sum）")
     ap.add_argument("--warm-start", action="store_true",
                     help="逐点热启动（默认冷启动，避免停留到错误面积分支）")
+    ap.add_argument("--opening-pressure", type=float, default=0.0,
+                    help="独立开阀压力 MPa（表压，0=关闭判据）")
     args = ap.parse_args()
     params = None
     if args.params:
@@ -245,7 +249,8 @@ def main():
         params = raw.get("params", raw)
     rows = run(args.model, args.n_radial, args.n_theta, args.deck,
                params=params, warm_start=args.warm_start,
-               force_model=args.force_model or None)
+               force_model=args.force_model or None,
+               opening_pressure=args.opening_pressure)
     outdir = Path(args.out)
     outdir.mkdir(parents=True, exist_ok=True)
     tag = args.tag or ("calibrated" if params else args.model)

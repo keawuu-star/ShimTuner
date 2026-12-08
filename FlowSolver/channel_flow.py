@@ -477,6 +477,7 @@ class FlowResult:
     p_gas_Pa: float = 0.0
     gas_volume_m3: float = 0.0
     F_chamber_network_N: float = 0.0
+    p_load: float = 0.0              # 阀片载荷绝对压力（已扣除开阀压力）
 
     def summary(self) -> str:
         s = (f"Q = {self.Q_m3s*1e3:.4f} L/s | v = {self.v_mps:.3f} m/s | "
@@ -756,7 +757,9 @@ def solve_point(Q_m3s: float, piston: PistonSpec, fluid: FluidSpec,
     # 阀片承压面积：legacy 为整个环带，paper 为等效环，ports 为窗口扇形。
     load_area = phys.area_mm2(piston, direction) * 1e-6
     r_load_start = phys.r0_m(piston, direction)
-    F_load = (p_up - p_back) * load_area
+    p_open = float(getattr(phys, "opening_pressure_MPa", 0.0)) * 1e6
+    p_load = max(p_up - p_back - p_open, 0.0) + p_back
+    F_load = max(p_load - p_back, 0.0) * load_area
     F_channel = float(_trapz((p - p_back) * 2.0 * math.pi * r, r))
     F_jet = C_f * fluid.rho * Q_m3s ** 2 / A_th
 
@@ -829,7 +832,8 @@ def solve_point(Q_m3s: float, piston: PistonSpec, fluid: FluidSpec,
     warn.extend(phys.warnings(piston))
 
     return FlowResult(
-        Q_m3s=Q_m3s, v_mps=v, p_back=p_back, p_up=p_up, dp_total=dp_total,
+        Q_m3s=Q_m3s, v_mps=v, p_back=p_back, p_up=p_up, p_load=p_load,
+        dp_total=dp_total,
         dp_curtain=dp_curtain, dp_entry=dp_entry,
         dp_viscous=dp_visc, dp_inertia=dp_inert,
         A_th=A_th, h_port=h_port, v_port=v_port, p_jet=p_jet,

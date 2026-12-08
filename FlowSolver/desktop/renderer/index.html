@@ -197,8 +197,9 @@
           <label class="field"><span>等效承压面积 As</span><div class="unit-input"><input id="itCompArea" type="number" step="1" min="0" placeholder="paper 模式必填"><em>mm²</em></div></label>
           <label class="field"><span>载荷起始半径 r0</span><div class="unit-input"><input id="itLoadR0" type="number" step="0.1" min="0" placeholder="留空=sqrt(a1²−As/π)"><em>mm</em></div></label>
           <label class="field"><span>回弹 As</span><div class="unit-input"><input id="itRebArea" type="number" step="1" min="0" placeholder="留空=同压缩"><em>mm²</em></div></label>
+          <label class="field"><span>开阀压力</span><div class="unit-input"><input id="itOpenP" type="number" step="0.01" min="0" placeholder="0 = 无"><em>MPa</em></div></label>
         </div>
-        <p class="fem-hint physics-hint">默认 legacy（全环带 + 最小法向 + Δp·A_force）保持旧结果。真实 3 窗口推荐：<b>仅窗口扇区 / 整圈外缘 / 论文有效面积</b>，并填 As；也可选“窗口中心等面积环”做等效载荷试验；论文一维复核可选“论文等效环”。</p>
+        <p class="fem-hint physics-hint">默认 legacy（全环带 + 最小法向 + Δp·A_force）保持旧结果。真实 3 窗口推荐：<b>仅窗口扇区 / 整圈外缘 / 论文有效面积</b>，并填 As；也可选“窗口中心等面积环”做等效载荷试验；论文一维复核可选“论文等效环”。<br>开阀压力为结构载荷的扣除项：阀片只承受 p_up−p_open，总阻尼力仍按完整 p_up 计算；默认 0。当前论文数据下标定会恶化，仅作实验项。</p>
         <label class="check"><input id="itNl" type="checkbox"><span>分层大挠度（von Kármán）</span></label>
         <label class="check"><input id="secLoad" type="checkbox"><span>窗口分布载荷（v2，平滑，较慢）</span></label>
         <p class="fem-hint">分布载荷 v2：基础压力乘周向平滑调制 W(θ)=1+c·cos(Nθ)，射流为 N 个圆形高斯斑叠加，

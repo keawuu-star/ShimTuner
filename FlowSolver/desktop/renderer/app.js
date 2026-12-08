@@ -158,7 +158,8 @@ function applyPhysicsFields(obj) {
   if (obj.force_model) $('itForceModel').value = obj.force_model;
   if (obj.kernel && $('itKernel')) $('itKernel').value = obj.kernel;
   for (const [id, key] of [['itCompArea', 'compression_area_mm2'],
-    ['itLoadR0', 'load_start_radius_mm'], ['itRebArea', 'rebound_area_mm2']]) {
+    ['itLoadR0', 'load_start_radius_mm'], ['itRebArea', 'rebound_area_mm2'],
+    ['itOpenP', 'opening_pressure_MPa']]) {
     const val = obj[key];
     $(id).value = val === undefined || val === null ? '' : val;
   }
@@ -459,6 +460,7 @@ function iterationInput() {
     compression_area_mm2: optNum('itCompArea'),
     load_start_radius_mm: optNum('itLoadR0'),
     rebound_area_mm2: optNum('itRebArea'),
+    opening_pressure_MPa: optNum('itOpenP') ?? 0,
   };
 }
 

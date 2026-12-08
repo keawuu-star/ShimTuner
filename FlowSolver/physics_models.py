@@ -63,6 +63,9 @@ class PhysicsModelSpec:
     gas_preload_MPa: float = 1.5
     gas_volume_mL: float = 50.0
     stroke_mm: float = 0.0
+    # 独立开阀压力判据（表压 MPa）：阀片载荷只使用 p_up-p_back-p_open 的正部；
+    # 总阻尼力仍按完整 p_up 计算。0 = 关闭该判据，兼容旧结果。
+    opening_pressure_MPa: float = 0.0
 
     def __post_init__(self):
         lm = str(self.load_model or "legacy_full_land").lower()
@@ -100,6 +103,10 @@ class PhysicsModelSpec:
         if stroke is None or stroke < 0:
             raise ValueError("stroke_mm 必须 ≥ 0")
         object.__setattr__(self, "stroke_mm", stroke)
+        p_open = _as_float(getattr(self, "opening_pressure_MPa", 0.0))
+        if p_open is None or p_open < 0:
+            raise ValueError("opening_pressure_MPa 必须 ≥ 0")
+        object.__setattr__(self, "opening_pressure_MPa", p_open)
 
     # ---- 结果标识 ----
     def to_dict(self) -> dict:
@@ -115,6 +122,7 @@ class PhysicsModelSpec:
             "gas_preload_MPa": self.gas_preload_MPa,
             "gas_volume_mL": self.gas_volume_mL,
             "stroke_mm": self.stroke_mm,
+            "opening_pressure_MPa": self.opening_pressure_MPa,
         }
 
     def describe(self) -> str:

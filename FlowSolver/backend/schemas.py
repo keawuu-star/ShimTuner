@@ -96,6 +96,7 @@ class PhysicsInput(BaseModel):
     gas_preload_MPa: float = Field(default=1.5, gt=0, le=50)
     gas_volume_mL: float = Field(default=50.0, gt=0, le=1e5)
     stroke_mm: float = Field(default=0.0, ge=0, le=2000)
+    opening_pressure_MPa: float = Field(default=0.0, ge=0, le=50)
 
 
 class AnalyzeRequest(BaseModel):
@@ -156,6 +157,7 @@ class IterateParams(BaseModel):
     load_start_radius_mm: float | None = Field(default=None, gt=0, le=1000)
     compression_area_mm2: float | None = Field(default=None, gt=0, le=1e6)
     rebound_area_mm2: float | None = Field(default=None, gt=0, le=1e6)
+    opening_pressure_MPa: float = Field(default=0.0, ge=0, le=50)
     calibration_id: str = ""
 
 
