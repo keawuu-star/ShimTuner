@@ -559,11 +559,14 @@ app.whenReady().then(async () => {
       let design = null;
       if (SMOKE_DESIGN && result && result.ready && !result.error) {
         try {
-          design = await win.webContents.executeJavaScript(`(() => {
+          design = await win.webContents.executeJavaScript(`(async () => {
             const byId = (id) => document.getElementById(id);
+            const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+            const initial = window.__shimtunerState();
             const btn = byId('designBtn');
             if (!btn) return { ok: false, error: 'designBtn missing' };
             btn.click();
+            await wait(80);
             const overlay = byId('designOverlay');
             const visible = !overlay.classList.contains('hidden');
             byId('designDemo').click();
@@ -586,6 +589,66 @@ app.whenReady().then(async () => {
             byId('designFromCurrent').click();
             const fromRows = countRows();
             const fromEnabled = !byId('designApply').disabled;
+            // 参数 -> 草图；等待超过自动计算防抖时间，确认没有后台求解。
+            const pistonInput = byId('designParam_d_piston_mm');
+            pistonInput.value = '47';
+            pistonInput.dispatchEvent(new Event('input', { bubbles: true }));
+            pistonInput.dispatchEvent(new Event('change', { bubbles: true }));
+            document.body.dispatchEvent(new KeyboardEvent('keydown', {
+              key: 'Enter', ctrlKey: true, bubbles: true,
+            }));
+            await wait(900);
+            const afterEdit = window.__shimtunerState();
+            const editedDraft = window.ValveDesign.getDraft();
+            const editedOuter = editedDraft.sketch.shapes
+              .find((s) => s.role === 'piston_outer');
+            const noAutoRun = afterEdit.elapsedMs === initial.elapsedMs
+              && !afterEdit.running;
+            // 关闭再打开应恢复同一份 CAD 草稿，而不是清空。
+            byId('designClose').click();
+            await wait(80);
+            btn.click();
+            await wait(100);
+            const reopenedValue = Number(
+              byId('designParam_d_piston_mm').value);
+            const reopenedDraft = window.ValveDesign.getDraft();
+            const reopenedOuter = reopenedDraft.sketch.shapes
+              .find((s) => s.role === 'piston_outer');
+            // 真实指针链路：拖动同心圆改半径，再撤销回到原值。
+            const canvas = byId('designCanvas');
+            const canvasRect = canvas.getBoundingClientRect();
+            const scaleMatch = /比例 ([0-9.]+) px\\/mm/.exec(
+              byId('designStatus').textContent);
+            const pxPerMm = Number(scaleMatch && scaleMatch[1]);
+            const centerX = canvasRect.left + canvas.clientWidth / 2;
+            const centerY = canvasRect.top + canvas.clientHeight / 2;
+            const pointerEvent = (type, x, y, buttons) => new PointerEvent(type, {
+              bubbles: true, pointerId: 7, pointerType: 'mouse',
+              button: 0, buttons,
+              clientX: centerX + x * pxPerMm,
+              clientY: centerY + y * pxPerMm,
+            });
+            canvas.dispatchEvent(pointerEvent('pointerdown', 23.5, 0, 1));
+            canvas.dispatchEvent(pointerEvent('pointermove', 25, 0, 1));
+            canvas.dispatchEvent(pointerEvent('pointerup', 25, 0, 0));
+            await wait(60);
+            const draggedOuter = window.ValveDesign.getDraft().sketch.shapes
+              .find((s) => s.role === 'piston_outer');
+            byId('designUndo').click();
+            const undoneOuter = window.ValveDesign.getDraft().sketch.shapes
+              .find((s) => s.role === 'piston_outer');
+            const dragWorks = Math.abs(draggedOuter.r - 25) < 1e-9
+              && Math.abs(undoneOuter.r - 23.5) < 1e-9;
+            byId('designTabDrawing').click();
+            await wait(80);
+            const changedDwg = window.ValveDrawing.build(Object.assign(
+              {}, window.__shimtunerDesign.input(), {
+                layers: window.__shimtunerProject.payload().case.input.layers || [],
+                t_piston_mm: Number(byId('designTP').value),
+                bypass_r_mm: Number(byId('designBypassR').value),
+                ...window.ValveDesign.getDraft().piston,
+              }));
+            byId('designTabSketch').click();
             // 工程图导出链路（SVG/PNG 纯前端生成）
             const dwg = window.ValveDesign.buildCurrentDrawing();
             const svg = window.ValveDrawing.toSVG(dwg);
@@ -599,19 +662,53 @@ app.whenReady().then(async () => {
               const r = el.getBoundingClientRect();
               return [sel, Math.round(r.width), Math.round(r.height)];
             });
+            // 显式应用：只改输入并标记旧结果过期，不自动计算。
+            const applyStay = byId('designApplyStay');
+            const enabled = !applyStay.disabled;
+            applyStay.click();
+            await wait(80);
+            const stayedOpen = !overlay.classList.contains('hidden');
+            const staleVisible = !byId('staleNotice').classList.contains('hidden');
+            const projectDesign = window.__shimtunerProject.payload().case.design;
             const apply = byId('designApply');
-            const enabled = !apply.disabled;
             apply.click();
+            await wait(80);
+            // 主输入在设计页外发生变化时，重开草稿不能误报“已应用”。
+            byId('pD').value = '48';
+            btn.click();
+            await wait(80);
+            const driftBadge = byId('designDraftBadge');
+            const driftVisible = driftBadge.classList.contains('drift')
+              && driftBadge.textContent.includes('不同');
+            const driftStatus = {
+              className: driftBadge.className,
+              text: driftBadge.textContent,
+              mainDiameter: Number(byId('pD').value),
+              draftDiameter: window.ValveDesign.getDraft().piston?.d_piston_mm,
+            };
+            byId('designClose').click();
+            byId('pD').value = '47';
+            await wait(40);
+            const finalState = window.__shimtunerState();
             return {
               ok: visible && enabled && overlay.classList.contains('hidden')
-                  && Number(byId('pD').value) === 46
+                  && Number(byId('pD').value) === 47
                   && Number(byId('pN').value) === 6
                   && rows.length >= 9 && drawingTab && drawingPanel
                   && clearedDisabled && undoneRows >= 9 && undoneEnabled
-                  && fromRows >= 9 && fromEnabled && exportOk,
+                  && fromRows >= 9 && fromEnabled && exportOk
+                  && noAutoRun && Math.abs(editedOuter.r - 23.5) < 1e-9
+                  && reopenedValue === 47 && Math.abs(reopenedOuter.r - 23.5) < 1e-9
+                  && dragWorks && driftVisible
+                  && changedDwg.p.dPiston === 47 && stayedOpen && staleVisible
+                  && projectDesign && projectDesign.sketch.shapes.length >= 5
+                  && finalState.elapsedMs === initial.elapsedMs && !finalState.running,
               visible, enabled, closed: overlay.classList.contains('hidden'),
               drawingTab, drawingPanel, clearedRows, clearedDisabled,
               undoneRows, undoneEnabled, fromRows, fromEnabled, exportOk,
+              noAutoRun, reopenedValue, changedDwgDiameter: changedDwg.p.dPiston,
+              dragWorks, driftVisible, driftStatus, stayedOpen, staleVisible,
+              projectDesignShapes: projectDesign?.sketch?.shapes?.length || 0,
               pD: Number(byId('pD').value), pN: Number(byId('pN').value),
               rows, rects,
             };
@@ -626,7 +723,7 @@ app.whenReady().then(async () => {
           win.show();
           await win.webContents.executeJavaScript(
             `document.getElementById('designBtn').click();
-             document.getElementById('designDemo').click();
+             document.getElementById('designFromCurrent').click();
              document.getElementById('designTabSketch').click(); true`);
           await new Promise((r) => setTimeout(r, 700));
           if (process.env.DESIGN_SHOT_SKETCH) {
@@ -686,6 +783,27 @@ app.whenReady().then(async () => {
               case: {
                 schema: 'shimtuner-flow-case/1', mode: 'rod',
                 valve_type: 'base',
+                design: {
+                  version: 1,
+                  dirty: true,
+                  piston: {
+                    d_piston_mm: 45, d_rod_mm: 20, n_ports: 6,
+                    clamp_diameter_mm: 18, shim_outer_diameter_mm: 38,
+                    port_radius_mm: 16, port_width_mm: 8,
+                    port_radial_mm: 4, deck_height_mm: 0.01,
+                    bypass_d_mm: 0, bypass_n: 0,
+                  },
+                  sketch: {
+                    nextId: 3,
+                    shapes: [
+                      { id: 1, kind: 'circle', cx: 0, cy: 0, r: 22.5,
+                        role: 'piston_outer' },
+                      { id: 2, kind: 'circle', cx: 0, cy: 0, r: 10,
+                        role: 'rod' },
+                    ],
+                  },
+                  drawing: { t_piston_mm: 12, bypass_r_mm: 12.5 },
+                },
                 input: {
                   piston: { d_piston_mm: 45, d_rod_mm: 20, n_ports: 6,
                     port_width_mm: 8, port_radial_mm: 4,
@@ -729,6 +847,9 @@ app.whenReady().then(async () => {
               schemeLayers: after.schemes.shim_stacks[0].layers[0].d_out_mm === 42,
               stackSwitch: switched.case.input.layers[0].d_out_mm === 36,
               restrictorSwitch: switched.case.input.piston.n_ports === 6,
+              designRoundTrip: after.case.design?.piston?.d_piston_mm === 45
+                && after.case.design?.sketch?.shapes?.length === 2
+                && after.case.design?.dirty === true,
               savedBadge: (document.getElementById('projectBadge') || {}).textContent
                 === 'smoke-project.json',
             };

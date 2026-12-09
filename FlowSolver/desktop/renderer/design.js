@@ -24,6 +24,20 @@
     piston_outer: '#7dd3fc', rod: '#fbbf24', shim_outer: '#a78bfa',
     window: '#34d399', clamp: '#f472b6', bypass: '#fb923c',
   };
+  const CONCENTRIC_ROLES = new Set(['piston_outer', 'rod', 'shim_outer', 'clamp']);
+  const PARAM_FIELDS = [
+    { key: 'd_piston_mm', label: '活塞直径', unit: 'mm', min: 0.1, step: 0.1 },
+    { key: 'd_rod_mm', label: '杆直径', unit: 'mm', min: 0.1, step: 0.1 },
+    { key: 'clamp_diameter_mm', label: '夹持直径', unit: 'mm', min: 0.1, step: 0.1 },
+    { key: 'shim_outer_diameter_mm', label: '最大阀片直径', unit: 'mm', min: 0.1, step: 0.1 },
+    { key: 'port_radius_mm', label: '窗口中心半径', unit: 'mm', min: 0.1, step: 0.5 },
+    { key: 'port_width_mm', label: '窗口周向弧长', unit: 'mm', min: 0.1, step: 0.5 },
+    { key: 'port_radial_mm', label: '窗口径向宽度', unit: 'mm', min: 0.1, step: 0.5 },
+    { key: 'n_ports', label: '窗口个数 N', unit: '个', min: 1, step: 1, integer: true },
+    { key: 'deck_height_mm', label: '初始间隙 h_deck', unit: 'mm', min: 0, step: 0.01 },
+    { key: 'bypass_d_mm', label: '常通孔直径', unit: 'mm', min: 0, step: 0.1 },
+    { key: 'bypass_n', label: '常通孔个数', unit: '个', min: 0, step: 1, integer: true },
+  ];
 
   // ---------------- 纯几何 ----------------
   function snap(v, step) {
@@ -170,6 +184,145 @@
     const rad = polygonRadialRange(shape.pts, centerAng) || shapeRadialRange(shape);
     return { center: c, r_port: rPort, width: rPort * span,
              radial: rad.rmax - rad.rmin, rmin: rad.rmin, rmax: rad.rmax, span };
+  }
+
+  function finiteNumber(value) {
+    if (value === '' || value === null || value === undefined) return null;
+    const n = Number(value);
+    return Number.isFinite(n) ? n : null;
+  }
+
+  function cleanParamValue(value, integer) {
+    const n = finiteNumber(value);
+    if (n === null) return null;
+    return integer ? Math.round(n) : Math.round(n * 1e4) / 1e4;
+  }
+
+  function cloneShapes(input) {
+    return JSON.parse(JSON.stringify(Array.isArray(input) ? input : []));
+  }
+
+  function shapeBounds(shape) {
+    if (shape.kind === 'circle') {
+      return {
+        x0: shape.cx - shape.r, x1: shape.cx + shape.r,
+        y0: shape.cy - shape.r, y1: shape.cy + shape.r,
+      };
+    }
+    const xs = shape.pts.map((p) => p[0]);
+    const ys = shape.pts.map((p) => p[1]);
+    return {
+      x0: Math.min(...xs), x1: Math.max(...xs),
+      y0: Math.min(...ys), y1: Math.max(...ys),
+    };
+  }
+
+  function translateShape(shape, dx, dy) {
+    if (shape.kind === 'circle') {
+      shape.cx += dx;
+      shape.cy += dy;
+    } else {
+      shape.pts = shape.pts.map(([x, y]) => [x + dx, y + dy]);
+    }
+    return shape;
+  }
+
+  function windowPolygon(radius, width, radial, angle) {
+    const a = finiteNumber(angle) || 0;
+    const rr = Math.cos(a), rt = Math.sin(a);
+    const tr = -rt, tt = rr;
+    const r0 = radius - radial / 2;
+    const r1 = radius + radial / 2;
+    // port_width_mm 是中心半径处的周向弧长；矩形边对应同一弧长的弦。
+    const span = Math.min(Math.PI * 0.98, width / radius);
+    const h = radius * Math.sin(span / 2);
+    return [
+      [r0 * rr - h * rt, r0 * rt - h * tt],
+      [r0 * rr + h * rt, r0 * rt + h * tt],
+      [r1 * rr + h * rt, r1 * rt + h * tt],
+      [r1 * rr - h * rt, r1 * rt - h * tt],
+    ];
+  }
+
+  /**
+   * 参数 → 草图。仅更新本次变更涉及的图元，避免编辑一个尺寸时
+   * 意外重建用户已经删除的其他轮廓。
+   */
+  function applyPistonParamsToShapes(inputShapes, params, options) {
+    const p = params || {};
+    const opt = options || {};
+    const only = opt.onlyKey || null;
+    const wants = (key) => (!only || only === key) && Object.prototype.hasOwnProperty.call(p, key);
+    const out = cloneShapes(inputShapes);
+    let nextId = Number(opt.nextId) || Math.max(0, ...out.map((s) => Number(s.id) || 0)) + 1;
+    const firstRole = (role) => out.find((s) => s.role === role) || null;
+    const removeRole = (role) => {
+      for (let i = out.length - 1; i >= 0; i--) {
+        if (out[i].role === role) out.splice(i, 1);
+      }
+    };
+    const setCircle = (role, diameter) => {
+      const d = finiteNumber(diameter);
+      if (d === null) return;
+      const existing = firstRole(role);
+      if (d <= 0) {
+        removeRole(role);
+      } else if (existing) {
+        existing.kind = 'circle';
+        existing.cx = 0;
+        existing.cy = 0;
+        existing.r = d / 2;
+      } else {
+        out.push({ id: nextId++, kind: 'circle', cx: 0, cy: 0, r: d / 2, role });
+      }
+    };
+
+    if (wants('d_piston_mm')) setCircle('piston_outer', p.d_piston_mm);
+    if (wants('d_rod_mm')) setCircle('rod', p.d_rod_mm);
+    if (wants('clamp_diameter_mm')) setCircle('clamp', p.clamp_diameter_mm);
+    if (wants('shim_outer_diameter_mm')) setCircle('shim_outer', p.shim_outer_diameter_mm);
+
+    if (['port_radius_mm', 'port_width_mm', 'port_radial_mm'].some(wants)) {
+      const r = finiteNumber(p.port_radius_mm);
+      const w = finiteNumber(p.port_width_mm);
+      const dr = finiteNumber(p.port_radial_mm);
+      if (r > 0 && w > 0 && dr > 0) {
+        const existing = firstRole('window');
+        const oldCenter = existing ? shapeCentroid(existing) : { x: r, y: 0 };
+        const angle = Math.atan2(oldCenter.y, oldCenter.x);
+        const pts = windowPolygon(r, w, dr, angle);
+        if (existing) {
+          existing.kind = 'polygon';
+          delete existing.cx; delete existing.cy; delete existing.r;
+          existing.pts = pts;
+        } else {
+          out.push({ id: nextId++, kind: 'polygon', pts, role: 'window' });
+        }
+      }
+    }
+
+    if (wants('bypass_d_mm')) {
+      const d = finiteNumber(p.bypass_d_mm);
+      if (d !== null) {
+        const existing = firstRole('bypass');
+        if (d <= 0) {
+          removeRole('bypass');
+        } else {
+          const rr = finiteNumber(p.port_radius_mm) || 0;
+          const cr = finiteNumber(p.clamp_diameter_mm) || finiteNumber(p.d_rod_mm) || 0;
+          const radial = finiteNumber(opt.bypassR)
+            ?? (existing ? Math.hypot(existing.cx, existing.cy) : (cr / 2 + rr) / 2);
+          const angle = existing ? Math.atan2(existing.cy, existing.cx) : 0;
+          const circle = existing || { id: nextId++, kind: 'circle', role: 'bypass' };
+          circle.kind = 'circle';
+          circle.cx = radial * Math.cos(angle);
+          circle.cy = radial * Math.sin(angle);
+          circle.r = d / 2;
+          if (!existing) out.push(circle);
+        }
+      }
+    }
+    return { shapes: out, nextId };
   }
 
   // ---------------- 识别 ----------------
@@ -331,6 +484,11 @@
   let undoStack = [];
   let redoStack = [];
   let baseline = null;          // { shapeSnap, res }：从当前参数生成、未改动时精确回写
+  let paramDraft = {};
+  let drawingDraft = { t_piston_mm: 12, bypass_r_mm: 12.5 };
+  let dirty = false;
+  let notifySnap = null;
+  let drag = null;
   let draft = null;             // circle: {cx,cy,r}; polygon: {pts:[]}; rect: {x0,y0}
   let panning = null;
   let view = { scale: 6, panX: 0, panY: 0 };
@@ -351,9 +509,12 @@
       params: $('designParams'),
       guide: $('designGuide'),
       apply: $('designApply'),
+      applyStay: $('designApplyStay'),
+      applyHint: $('designApplyHint'),
       n: $('designN'),
       deck: $('designDeck'),
       sub: $('designSub'),
+      draftBadge: $('designDraftBadge'),
       close: $('designClose'),
       clear: $('designClear'),
       demo: $('designDemo'),
@@ -468,6 +629,36 @@
 
   function drawShape(s, selected) {
     ctx.save();
+    if (s.role === 'window') {
+      const count = Math.max(1, Math.round(
+        finiteNumber(paramDraft.n_ports) || finiteNumber(d.n?.value) || 6));
+      if (count > 1) {
+        ctx.save();
+        ctx.lineWidth = 1;
+        ctx.strokeStyle = '#34d39955';
+        ctx.setLineDash([3, 4]);
+        for (let i = 1; i < count; i++) {
+          const angle = (Math.PI * 2 * i) / count;
+          const ca = Math.cos(angle), sa = Math.sin(angle);
+          ctx.beginPath();
+          if (s.kind === 'circle') {
+            const cx = s.cx * ca - s.cy * sa;
+            const cy = s.cx * sa + s.cy * ca;
+            const [sx, sy] = worldToScreen(cx, cy);
+            ctx.arc(sx, sy, s.r * view.scale, 0, Math.PI * 2);
+          } else {
+            s.pts.forEach(([x, y], index) => {
+              const [sx, sy] = worldToScreen(
+                x * ca - y * sa, x * sa + y * ca);
+              if (index === 0) ctx.moveTo(sx, sy); else ctx.lineTo(sx, sy);
+            });
+            ctx.closePath();
+          }
+          ctx.stroke();
+        }
+        ctx.restore();
+      }
+    }
     ctx.lineWidth = selected ? 2.6 : 1.6;
     ctx.strokeStyle = ROLE_COLOR[s.role] || '#64748b';
     if (!s.role) ctx.setLineDash([5, 4]);
@@ -569,7 +760,9 @@
   }
 
   function snapshot() {
-    return JSON.stringify({ shapes, nextId, selectedId });
+    return JSON.stringify({
+      shapes, nextId, selectedId, paramDraft, drawingDraft, baseline, dirty,
+    });
   }
   function pushUndo() {
     undoStack.push(snapshot());
@@ -579,8 +772,15 @@
   function restoreSnapshot(str) {
     const o = JSON.parse(str);
     shapes = o.shapes; nextId = o.nextId; selectedId = o.selectedId;
-    draft = null; baseline = null;
+    paramDraft = o.paramDraft || {};
+    drawingDraft = o.drawingDraft || drawingDraft;
+    baseline = o.baseline || null;
+    dirty = Boolean(o.dirty);
+    draft = null; drag = null;
+    syncDrawingInputs();
+    notifySnap = null;
     refresh();
+    notifyDraftChange();
   }
   function undo() {
     if (!undoStack.length) return;
@@ -604,9 +804,177 @@
     return shapes.find((s) => s.id === selectedId) || null;
   }
 
+  function normalizeParamDraft(input) {
+    const out = {};
+    for (const field of PARAM_FIELDS) {
+      const value = finiteNumber(input && input[field.key]);
+      if (value !== null) out[field.key] = cleanParamValue(value, field.integer);
+    }
+    return out;
+  }
+
+  function syncDrawingInputs() {
+    if (d?.n && document.activeElement !== d.n) {
+      d.n.value = Math.max(1, Math.round(finiteNumber(paramDraft.n_ports) || 6));
+    }
+    if (d?.deck && document.activeElement !== d.deck) {
+      d.deck.value = finiteNumber(paramDraft.deck_height_mm) ?? 0.10;
+    }
+    if (d?.tp && document.activeElement !== d.tp) {
+      d.tp.value = finiteNumber(drawingDraft.t_piston_mm) ?? 12;
+    }
+    if (d?.bypassR && document.activeElement !== d.bypassR) {
+      d.bypassR.value = finiteNumber(drawingDraft.bypass_r_mm) ?? 12.5;
+    }
+  }
+
+  const ROLE_PARAM_KEYS = {
+    piston_outer: ['d_piston_mm'],
+    rod: ['d_rod_mm'],
+    clamp: ['clamp_diameter_mm'],
+    shim_outer: ['shim_outer_diameter_mm'],
+    window: ['port_radius_mm', 'port_width_mm', 'port_radial_mm'],
+    bypass: ['bypass_d_mm'],
+  };
+
+  function syncParamsFromGeometry(roles) {
+    const res = extractParams(shapes, recognitionOpts());
+    if (!Array.isArray(roles)) {
+      for (const [key, value] of Object.entries(res.params || {})) {
+        if (key === 'bypass_n') continue;
+        const field = PARAM_FIELDS.find((f) => f.key === key);
+        const n = cleanParamValue(value, Boolean(field?.integer));
+        if (n !== null) paramDraft[key] = n;
+      }
+    }
+    for (const role of Array.isArray(roles) ? roles : []) {
+      const keys = ROLE_PARAM_KEYS[role] || [];
+      const exists = shapes.some((s) => s.role === role);
+      for (const key of keys) {
+        const n = exists ? cleanParamValue(
+          res.params?.[key], key === 'n_ports' || key === 'bypass_n') : null;
+        if (n !== null) paramDraft[key] = n;
+        else delete paramDraft[key];
+      }
+      if (role === 'bypass' && !exists) paramDraft.bypass_n = 0;
+    }
+    if (!shapes.some((s) => s.role === 'bypass')) {
+      paramDraft.bypass_d_mm = 0;
+      paramDraft.bypass_n = 0;
+    }
+    paramDraft.n_ports = Math.max(1, Math.round(finiteNumber(res.params?.n_ports) || 6));
+    paramDraft.deck_height_mm = Math.max(0, finiteNumber(res.params?.deck_height_mm) ?? 0.10);
+    syncDrawingInputs();
+    return res;
+  }
+
+  function draftPayload() {
+    return {
+      version: 1,
+      piston: JSON.parse(JSON.stringify(paramDraft)),
+      sketch: {
+        shapes: JSON.parse(JSON.stringify(shapes)),
+        nextId,
+      },
+      drawing: JSON.parse(JSON.stringify(drawingDraft)),
+      dirty,
+    };
+  }
+
+  function getDraft() {
+    return {
+      ...draftPayload(),
+      updated_at: new Date().toISOString(),
+    };
+  }
+
+  function notifyDraftChange() {
+    if (!active || !options.onDraftChange) return;
+    const snap = JSON.stringify(draftPayload());
+    if (snap === notifySnap) return;
+    notifySnap = snap;
+    options.onDraftChange(getDraft());
+  }
+
+  function touchDraftGeometry(roles) {
+    baseline = null;
+    dirty = true;
+    syncParamsFromGeometry(roles);
+    updateDraftBadge();
+  }
+
+  function draftMatchesPiston() {
+    const current = pistonOf();
+    let compared = 0;
+    for (const field of PARAM_FIELDS) {
+      const now = finiteNumber(current[field.key]);
+      const draftValue = finiteNumber(paramDraft[field.key]);
+      if (now === null || draftValue === null) continue;
+      compared += 1;
+      if (Math.abs(now - draftValue) > 1e-4) return false;
+    }
+    return compared > 0;
+  }
+
+  function updateDraftBadge() {
+    if (!d?.draftBadge) return;
+    const matches = draftMatchesPiston();
+    d.draftBadge.classList.toggle('dirty', dirty);
+    d.draftBadge.classList.toggle('clean', !dirty && matches);
+    d.draftBadge.classList.toggle('drift', !dirty && !matches);
+    d.draftBadge.textContent = dirty
+      ? '草稿有未应用修改'
+      : matches ? '草稿已应用到模拟输入' : '草稿与当前输入不同';
+  }
+
+  function setParameterValue(key, raw, input) {
+    const field = PARAM_FIELDS.find((f) => f.key === key);
+    if (!field) return false;
+    const n = finiteNumber(raw);
+    const valid = n !== null && n >= field.min
+      && (!field.integer || Math.abs(n - Math.round(n)) < 1e-9);
+    input?.classList.toggle('invalid', !valid);
+    if (!valid) {
+      if (d?.apply) d.apply.disabled = true;
+      if (d?.applyStay) d.applyStay.disabled = true;
+      if (d?.applyHint) d.applyHint.textContent = '参数中有非有限值、负数或非整数个数，请修正后再应用。';
+      return false;
+    }
+    const value = field.integer ? Math.round(n) : n;
+    paramDraft[key] = value;
+    if (key === 'n_ports' && d?.n) d.n.value = value;
+    if (key === 'deck_height_mm' && d?.deck) d.deck.value = value;
+    if (['d_piston_mm', 'd_rod_mm', 'clamp_diameter_mm',
+      'shim_outer_diameter_mm', 'port_radius_mm', 'port_width_mm',
+      'port_radial_mm', 'bypass_d_mm'].includes(key)) {
+      const updated = applyPistonParamsToShapes(shapes, {
+        ...paramDraft,
+        [key]: value,
+      }, {
+        onlyKey: key,
+        nextId,
+        bypassR: drawingDraft.bypass_r_mm,
+      });
+      shapes = updated.shapes;
+      nextId = updated.nextId;
+      selectedId = shapes.some((s) => s.id === selectedId) ? selectedId : null;
+    }
+    baseline = null;
+    dirty = true;
+    updateDraftBadge();
+    draw();
+    renderStatus();
+    notifyDraftChange();
+    return true;
+  }
+
   function onPointerDown(e) {
     if (!active) return;
-    d.canvas.setPointerCapture && d.canvas.setPointerCapture(e.pointerId);
+    try {
+      d.canvas.setPointerCapture && d.canvas.setPointerCapture(e.pointerId);
+    } catch (err) {
+      // 合成事件或已释放指针没有可捕获的 pointerId；不影响正常交互。
+    }
     const [wx, wy] = pointer(e);
     if (mode === 'drawing') {
       panning = { x: e.clientX, y: e.clientY, panX: view.panX, panY: view.panY };
@@ -619,15 +987,27 @@
     if (tool === 'select') {
       const hit = hitTest(wx, wy);
       selectedId = hit ? hit.id : null;
+      drag = hit ? {
+        id: hit.id,
+        role: hit.role,
+        startWx: wx,
+        startWy: wy,
+        original: JSON.parse(JSON.stringify(hit)),
+        moved: false,
+        undoPushed: false,
+      } : null;
       refresh();
       return;
     }
     if (tool === 'delete') {
       const hit = hitTest(wx, wy);
       if (hit) {
+        const role = hit.role;
         pushUndo();
         shapes = shapes.filter((s) => s.id !== hit.id);
         if (selectedId === hit.id) selectedId = null;
+        touchDraftGeometry([role]);
+        notifyDraftChange();
       }
       refresh();
       return;
@@ -654,6 +1034,35 @@
       draw();
       return;
     }
+    if (drag && mode === 'sketch' && tool === 'select') {
+      const shape = shapes.find((s) => s.id === drag.id);
+      if (!shape) return;
+      const dx = wx - drag.startWx;
+      const dy = wy - drag.startWy;
+      if (!drag.moved && Math.hypot(dx, dy) < Math.max(0.12, 2 / view.scale)) return;
+      if (!drag.undoPushed) {
+        pushUndo();
+        drag.undoPushed = true;
+      }
+      drag.moved = true;
+      if (shape.kind === 'circle' && CONCENTRIC_ROLES.has(shape.role)) {
+        shape.cx = 0;
+        shape.cy = 0;
+        shape.r = Math.max(0.5, snap(Math.hypot(wx, wy)));
+      } else if (shape.kind === 'circle') {
+        shape.cx = drag.original.cx + snap(dx);
+        shape.cy = drag.original.cy + snap(dy);
+      } else {
+        const sx = snap(dx);
+        const sy = snap(dy);
+        shape.pts = drag.original.pts.map(([x, y]) => [x + sx, y + sy]);
+      }
+      baseline = null;
+      dirty = true;
+      draw();
+      renderStatus(wx, wy);
+      return;
+    }
     if (draft && draft.mode === 'circle') {
       draft.r = Math.max(0.5, Math.hypot(snap(wx) - draft.cx, snap(wy) - draft.cy));
       refresh();
@@ -669,11 +1078,25 @@
     if (!active) return;
     if (mode === 'drawing') { panning = null; return; }
     if (panning) { panning = null; return; }
+    if (drag) {
+      const moved = drag.moved;
+      const role = drag.role;
+      drag = null;
+      if (moved) {
+        syncParamsFromGeometry(role ? [role] : []);
+        refresh();
+        notifyDraftChange();
+      } else {
+        draw();
+      }
+      return;
+    }
     if (!draft) return;
     if (draft.mode === 'circle') {
       if (draft.r >= 0.5) {
         pushUndo();
         addShape({ kind: 'circle', cx: draft.cx, cy: draft.cy, r: draft.r, role: null });
+        touchDraftGeometry([]);
       }
     } else if (draft.mode === 'rect') {
       const x0 = Math.min(draft.x0, draft.x1), x1 = Math.max(draft.x0, draft.x1);
@@ -681,6 +1104,7 @@
       if (x1 - x0 >= 0.5 && y1 - y0 >= 0.5) {
         pushUndo();
         addShape({ kind: 'polygon', pts: [[x0, y0], [x1, y0], [x1, y1], [x0, y1]], role: null });
+        touchDraftGeometry([]);
       }
     } else if (draft.mode === 'polygon') {
       // 继续点；闭合由双击/回车处理
@@ -689,6 +1113,7 @@
     }
     draft = null;
     refresh();
+    notifyDraftChange();
   }
 
   function closePolygon() {
@@ -696,7 +1121,9 @@
       pushUndo();
       addShape({ kind: 'polygon', pts: draft.pts.slice(), role: null });
       draft = null;
+      touchDraftGeometry([]);
       refresh();
+      notifyDraftChange();
     }
   }
 
@@ -755,9 +1182,13 @@
       closePolygon();
     } else if (e.key === 'Delete' || e.key === 'Backspace') {
       if (selectedId != null) {
+        const role = selectedShape()?.role;
+        pushUndo();
         shapes = shapes.filter((s) => s.id !== selectedId);
         selectedId = null;
+        touchDraftGeometry(role ? [role] : []);
         refresh();
+        notifyDraftChange();
       }
     }
   }
@@ -786,7 +1217,8 @@
   }
 
   function currentRecognized() {
-    if (baseline && JSON.stringify(shapes) === baseline.shapeSnap) {
+    if (baseline && JSON.stringify(shapes) === baseline.shapeSnap
+        && baseline.recognitionSnap === JSON.stringify(recognitionOpts())) {
       return baseline.res;
     }
     return extractParams(shapes, recognitionOpts());
@@ -822,12 +1254,12 @@
     const dr = Number(p.port_radial_mm);
     if (rp > 0 && w > 0 && dr > 0) {
       out.push({ id: id++, kind: 'polygon', role: 'window',
-        pts: [[rp - dr / 2, -w / 2], [rp + dr / 2, -w / 2],
-              [rp + dr / 2, w / 2], [rp - dr / 2, w / 2]] });
+        pts: windowPolygon(rp, w, dr, 0) });
     }
     const bd = Number(p.bypass_d_mm) || 0;
     if (bd > 0) {
-      const rb = ((Number(p.clamp_diameter_mm) || 18) / 2 + rp) / 2;
+      const rb = finiteNumber(p.bypass_r_mm)
+        ?? ((Number(p.clamp_diameter_mm) || 18) / 2 + rp) / 2;
       out.push({ id: id++, kind: 'circle', cx: rb, cy: 0, r: bd / 2, role: 'bypass' });
     }
     nextId = id;
@@ -836,19 +1268,87 @@
 
   function shapesFromCurrent() {
     const p = pistonOf();
-    const base = exactPistonParams(p);
-    const generated = shapesFromPiston(base);
+    const base = normalizeParamDraft(exactPistonParams(p));
+    const initialDrawing = {
+      t_piston_mm: finiteNumber(options.tPistonMm) ?? 12,
+      bypass_r_mm: finiteNumber(p.bypass_r_mm)
+        ?? ((finiteNumber(base.clamp_diameter_mm) || 18) / 2
+          + (finiteNumber(base.port_radius_mm) || 16)) / 2,
+    };
+    const generated = shapesFromPiston({ ...base, bypass_r_mm: initialDrawing.bypass_r_mm });
     const res = extractParams(generated, recognitionOpts());
     res.params = Object.assign({}, res.params, base);
     res.missing = [];
     res.issues = [];
     pushUndo();
     shapes = generated;
+    paramDraft = base;
+    drawingDraft = initialDrawing;
     selectedId = null;
     draft = null;
-    baseline = { shapeSnap: JSON.stringify(shapes), res };
+    syncDrawingInputs();
+    baseline = {
+      shapeSnap: JSON.stringify(shapes),
+      recognitionSnap: JSON.stringify(recognitionOpts()),
+      res,
+    };
+    dirty = false;
+    notifySnap = null;
     fitView();
     refresh();
+    notifyDraftChange();
+  }
+
+  function sanitizeDraftShapes(input) {
+    const out = [];
+    let maxId = 0;
+    for (const raw of Array.isArray(input) ? input : []) {
+      const id = Math.max(1, Math.round(finiteNumber(raw.id) || maxId + 1));
+      const role = raw.role && ROLE_MAP[raw.role] ? raw.role : null;
+      if (raw.kind === 'circle') {
+        const cx = finiteNumber(raw.cx), cy = finiteNumber(raw.cy), r = finiteNumber(raw.r);
+        if (cx === null || cy === null || !(r > 0)) continue;
+        out.push({ id, kind: 'circle', cx, cy, r, role });
+      } else if (raw.kind === 'polygon') {
+        const pts = (Array.isArray(raw.pts) ? raw.pts : [])
+          .map((p) => [finiteNumber(p?.[0]), finiteNumber(p?.[1])])
+          .filter((p) => p[0] !== null && p[1] !== null);
+        if (pts.length < 3) continue;
+        out.push({ id, kind: 'polygon', pts, role });
+      }
+      maxId = Math.max(maxId, id);
+    }
+    return { shapes: out, maxId };
+  }
+
+  function loadDraft(raw) {
+    if (!raw || typeof raw !== 'object') return false;
+    const source = raw.sketch && Array.isArray(raw.sketch.shapes)
+      ? raw.sketch : (Array.isArray(raw.shapes) ? raw : null);
+    if (!source || !Array.isArray(source.shapes)) return false;
+    const clean = sanitizeDraftShapes(source.shapes);
+    shapes = clean.shapes;
+    nextId = Math.max(clean.maxId + 1, Number(source.nextId) || 1);
+    paramDraft = normalizeParamDraft(raw.piston || raw.params || {});
+    const currentP = normalizeParamDraft(exactPistonParams(pistonOf()));
+    for (const [key, value] of Object.entries(currentP)) {
+      if (paramDraft[key] === undefined) paramDraft[key] = value;
+    }
+    const dr = raw.drawing || {};
+    drawingDraft = {
+      t_piston_mm: finiteNumber(dr.t_piston_mm) ?? finiteNumber(options.tPistonMm) ?? 12,
+      bypass_r_mm: finiteNumber(dr.bypass_r_mm)
+        ?? ((finiteNumber(paramDraft.clamp_diameter_mm) || 18) / 2
+          + (finiteNumber(paramDraft.port_radius_mm) || 16)) / 2,
+    };
+    selectedId = null;
+    baseline = null;
+    dirty = Boolean(raw.dirty);
+    syncDrawingInputs();
+    syncParamsFromGeometry();
+    syncDrawingInputs();
+    notifySnap = null;
+    return true;
   }
 
   function buildCurrentDrawing() {
@@ -927,7 +1427,7 @@
       return;
     }
     const tips = {
-      select: '选择：点击图元选中并标注（同心圆建议以原点为圆心）；拖动空白平移，滚轮缩放',
+      select: '选择：点击图元后可拖动；同心圆拖动直接改半径；拖动空白平移，滚轮缩放',
       circle: '画圆：从圆心按下拖到半径处松开；标注为同心圆角色时建议圆心在原点',
       polygon: '多段线：依次点击顶点；双击 / 回车闭合（≥3 点）',
       rect: '矩形窗口：对角拖动生成闭合轮廓（用于腰形/矩形过油窗）',
@@ -945,90 +1445,197 @@
     ).join('');
   }
 
+  function renderParamEditor(res) {
+    if (!d.params) return;
+    const recognized = res.params || {};
+    const rows = PARAM_FIELDS.map((field) => {
+      const value = paramDraft[field.key] ?? recognized[field.key];
+      const retained = value != null && recognized[field.key] == null;
+      const display = cleanParamValue(value, field.integer);
+      const shown = display == null ? '' : String(display);
+      const input = `<input class="design-param-input${retained ? ' retained' : ''}"
+        id="designParam_${field.key}" data-param="${field.key}" type="number"
+        min="${field.min}" step="${field.step}" value="${shown}"
+        title="${retained ? '草图缺少对应几何，当前保留参数值' : '修改后草图与工程图实时更新'}">`;
+      return `<tr><td>${field.label}</td><td>${input}</td><td>${field.unit}</td></tr>`;
+    }).join('');
+    const issues = res.issues.length
+      ? `<tr class="design-issue"><td colspan="3">${res.issues.join('；')}</td></tr>` : '';
+    d.params.innerHTML = rows + issues;
+    d.params.querySelectorAll('[data-param]').forEach((input) => {
+      const key = input.dataset.param;
+      input.addEventListener('input', () => {
+        setParameterValue(key, input.value, input);
+      });
+      input.addEventListener('change', () => {
+        if (!input.classList.contains('invalid')) refresh();
+      });
+    });
+  }
+
+  function renderSelectedShape(s) {
+    if (!d.selected) return;
+    if (!s) {
+      d.selected.innerHTML = '<p class="design-empty">未选中图元。选择模式点击图元后可拖动；拖动同心圆会直接修改半径。</p>';
+      return;
+    }
+    const c = shapeCentroid(s);
+    const rect = shapeBounds(s);
+    let fields;
+    if (s.kind === 'circle') {
+      const lock = CONCENTRIC_ROLES.has(s.role);
+      fields = `
+        <div class="design-shape-grid">
+          <label class="field"><span>圆心 X</span>
+            <input id="designShapeX" type="number" step="0.5" value="${s.cx.toFixed(2)}" ${lock ? 'readonly' : ''}></label>
+          <label class="field"><span>圆心 Y</span>
+            <input id="designShapeY" type="number" step="0.5" value="${s.cy.toFixed(2)}" ${lock ? 'readonly' : ''}></label>
+          <label class="field"><span>半径 R</span>
+            <input id="designShapeR" type="number" min="0.5" step="0.5" value="${s.r.toFixed(2)}"></label>
+        </div>`;
+    } else {
+      fields = `
+        <div class="design-shape-grid">
+          <label class="field"><span>中心 X</span>
+            <input id="designShapeX" type="number" step="0.5" value="${c.x.toFixed(2)}"></label>
+          <label class="field"><span>中心 Y</span>
+            <input id="designShapeY" type="number" step="0.5" value="${c.y.toFixed(2)}"></label>
+          <label class="field"><span>宽度</span>
+            <input id="designShapeW" type="number" min="0.5" step="0.5" value="${(rect.x1 - rect.x0).toFixed(2)}"></label>
+          <label class="field"><span>高度</span>
+            <input id="designShapeH" type="number" min="0.5" step="0.5" value="${(rect.y1 - rect.y0).toFixed(2)}"></label>
+        </div>`;
+    }
+    d.selected.innerHTML = `
+      <p class="design-shape-info">${s.kind === 'circle' ? '圆' : `闭合轮廓 · ${s.pts.length} 点`}：
+        ${s.kind === 'circle' ? `(${s.cx.toFixed(2)}, ${s.cy.toFixed(2)}) · R ${s.r.toFixed(2)} mm`
+          : `质心 (${c.x.toFixed(2)}, ${c.y.toFixed(2)}) mm`}</p>
+      ${fields}
+      <label class="field"><span>标注为</span>
+        <select id="designRole">${roleOptions(s.role)}</select></label>
+      <button class="btn ghost tiny" id="designDeleteShape" type="button">删除该图元</button>`;
+
+    const bindGeometry = (id, mutate) => {
+      const input = $(id);
+      if (!input) return;
+      let undoPushed = false;
+      input.addEventListener('focus', () => {
+        if (!undoPushed) { pushUndo(); undoPushed = true; }
+      });
+      input.addEventListener('blur', () => { undoPushed = false; });
+      input.addEventListener('input', () => {
+        const value = finiteNumber(input.value);
+        if (value === null || !mutate(value)) {
+          input.classList.add('invalid');
+          return;
+        }
+        input.classList.remove('invalid');
+        touchDraftGeometry(s.role ? [s.role] : []);
+        draw();
+        notifyDraftChange();
+      });
+      input.addEventListener('change', refresh);
+    };
+    if (s.kind === 'circle') {
+      bindGeometry('designShapeX', (v) => {
+        if (CONCENTRIC_ROLES.has(s.role)) return false;
+        s.cx = v; return true;
+      });
+      bindGeometry('designShapeY', (v) => {
+        if (CONCENTRIC_ROLES.has(s.role)) return false;
+        s.cy = v; return true;
+      });
+      bindGeometry('designShapeR', (v) => {
+        if (!(v >= 0.5)) return false;
+        s.r = v;
+        if (CONCENTRIC_ROLES.has(s.role)) { s.cx = 0; s.cy = 0; }
+        return true;
+      });
+    } else {
+      bindGeometry('designShapeX', (v) => {
+        const center = shapeCentroid(s);
+        translateShape(s, v - center.x, 0);
+        return true;
+      });
+      bindGeometry('designShapeY', (v) => {
+        const center = shapeCentroid(s);
+        translateShape(s, 0, v - center.y);
+        return true;
+      });
+      const resize = (axis, value) => {
+        if (!(value >= 0.5)) return false;
+        const center = shapeCentroid(s);
+        const box = shapeBounds(s);
+        const size = axis === 0 ? box.x1 - box.x0 : box.y1 - box.y0;
+        if (!(size > 1e-9)) return false;
+        const scale = value / size;
+        s.pts = s.pts.map(([x, y]) => [
+          axis === 0 ? center.x + (x - center.x) * scale : x,
+          axis === 1 ? center.y + (y - center.y) * scale : y,
+        ]);
+        return true;
+      };
+      bindGeometry('designShapeW', (v) => resize(0, v));
+      bindGeometry('designShapeH', (v) => resize(1, v));
+    }
+    $('designRole').addEventListener('change', (ev) => {
+      pushUndo();
+      const oldRole = s.role;
+      const role = ev.target.value || null;
+      if (role) {
+        const other = shapes.find((x) => x.id !== s.id && x.role === role);
+        if (other) other.role = null;
+      }
+      s.role = role;
+      if (s.kind === 'circle' && CONCENTRIC_ROLES.has(role)) {
+        s.cx = 0; s.cy = 0;
+      }
+      touchDraftGeometry([oldRole, role].filter(Boolean));
+      refresh();
+      notifyDraftChange();
+    });
+    $('designDeleteShape').addEventListener('click', () => {
+      const role = s.role;
+      pushUndo();
+      shapes = shapes.filter((x) => x.id !== s.id);
+      selectedId = null;
+      touchDraftGeometry(role ? [role] : []);
+      refresh();
+      notifyDraftChange();
+    });
+  }
+
+  function updateApplyState(res) {
+    const blocked = res.missing.length > 0 || res.issues.length > 0;
+    const title = res.missing.length
+      ? `还缺：${res.missing.join('、')}`
+      : (res.issues.length ? `请先修正：${res.issues.join('；')}` : '');
+    for (const button of [d.apply, d.applyStay]) {
+      if (!button) continue;
+      button.disabled = blocked;
+      button.title = title;
+    }
+    if (d.applyHint) {
+      d.applyHint.textContent = blocked
+        ? (title || '参数尚不完整，不能应用到模拟输入。')
+        : '应用后不会自动计算；返回主界面后由你决定何时运行。';
+    }
+  }
+
   function renderSide() {
     const s = selectedShape();
     if (d.drawingPanel) d.drawingPanel.hidden = mode !== 'drawing';
     if (d.annotatePanel) d.annotatePanel.hidden = mode === 'drawing';
     if (d.guidePanel) d.guidePanel.hidden = mode === 'drawing';
     if (d.paramsPanel) d.paramsPanel.hidden = false;
-    if (mode === 'drawing') {
-      const resD = currentRecognized();
-      if (d.sub) {
-        d.sub.textContent = '工程图：半剖视图 · 参数取自草图识别（或当前求解输入），可导出 SVG/PNG';
-      }
-      if (d.apply) {
-        const blocked = resD.missing.length > 0 || resD.issues.length > 0;
-        d.apply.disabled = blocked;
-        d.apply.title = blocked ? '草图参数不完整，无法写回；可直接返回求解' : '';
-      }
-      if (d.params) {
-        const p = resD.params || {};
-        const rowsD = [
-          ['活塞直径', p.d_piston_mm, 'mm'],
-          ['杆直径', p.d_rod_mm, 'mm'],
-          ['夹持直径', p.clamp_diameter_mm, 'mm'],
-          ['最大阀片直径', p.shim_outer_diameter_mm, 'mm'],
-          ['窗口中心半径', p.port_radius_mm, 'mm'],
-          ['窗口个数 N', p.n_ports, '个'],
-        ];
-        d.params.innerHTML = rowsD.map(([k, v, u]) =>
-          `<tr><td>${k}</td><td>${v == null ? '—' : Number(v).toFixed(2)}</td><td>${u}</td></tr>`
-        ).join('');
-      }
-      return;
-    }
-    if (!d.selected) return;
-    if (!s) {
-      d.selected.innerHTML = '<p class="design-empty">未选中图元。用左侧工具绘制，或切到选择模式点击图元。</p>';
-    } else {
-      const c = shapeCentroid(s);
-      const geo = s.kind === 'circle'
-        ? `圆：圆心 (${s.cx.toFixed(2)}, ${s.cy.toFixed(2)})，R=${s.r.toFixed(2)} mm`
-        : `闭合轮廓：${s.pts.length} 点，质心 (${c.x.toFixed(2)}, ${c.y.toFixed(2)}) mm`;
-      d.selected.innerHTML = `
-        <p class="design-shape-info">${geo}</p>
-        <label class="field"><span>标注为</span>
-          <select id="designRole">${roleOptions(s.role)}</select></label>
-        <button class="btn ghost tiny" id="designDeleteShape" type="button">删除该图元</button>`;
-      $('designRole').addEventListener('change', (ev) => {
-        pushUndo();
-        baseline = null;
-        const role = ev.target.value || null;
-        if (role) {
-          const other = shapes.find((x) => x.id !== s.id && x.role === role);
-          if (other) other.role = null;
-        }
-        s.role = role;
-        refresh();
-      });
-      $('designDeleteShape').addEventListener('click', () => {
-        pushUndo();
-        shapes = shapes.filter((x) => x.id !== s.id);
-        selectedId = null;
-        refresh();
-      });
-    }
+    syncDrawingInputs();
+    updateDraftBadge();
 
-    // 参数表 + 引导
     const res = currentRecognized();
-    const rows = [
-      ['活塞直径', res.params.d_piston_mm, 'mm'],
-      ['杆直径', res.params.d_rod_mm, 'mm'],
-      ['夹持直径', res.params.clamp_diameter_mm, 'mm'],
-      ['最大阀片直径', res.params.shim_outer_diameter_mm, 'mm'],
-      ['窗口中心半径', res.params.port_radius_mm, 'mm'],
-      ['窗口周向弧长', res.params.port_width_mm, 'mm'],
-      ['窗口径向宽度', res.params.port_radial_mm, 'mm'],
-      ['窗口个数 N', res.params.n_ports, '个'],
-      ['初始间隙 h_deck', res.params.deck_height_mm, 'mm'],
-    ];
-    if (d.params) {
-      d.params.innerHTML = rows.map(([k, v, u]) =>
-        `<tr><td>${k}</td><td>${v == null ? '—' : Number(v).toFixed(2)}</td><td>${u}</td></tr>`
-      ).join('') + (res.issues.length
-        ? `<tr class="design-issue"><td colspan="3">${res.issues.join('；')}</td></tr>` : '');
-    }
-    if (d.guide) {
+    if (mode !== 'drawing') renderSelectedShape(s);
+    renderParamEditor(res);
+
+    if (d.guide && mode !== 'drawing') {
       d.guide.innerHTML = res.guide.map((g) => `
         <li class="${g.ok ? 'ok' : 'todo'}">
           <span class="guide-mark">${g.ok ? '✓' : '○'}</span>
@@ -1036,19 +1643,52 @@
           ${g.ok ? '' : `<small>${g.hint}</small>`}</div>
         </li>`).join('');
     }
-    if (d.apply) {
-      const blocked = res.missing.length > 0 || res.issues.length > 0;
-      d.apply.disabled = blocked;
-      d.apply.title = res.missing.length
-        ? `还缺：${res.missing.join('、')}`
-        : (res.issues.length ? `请先修正：${res.issues.join('；')}` : '');
-    }
+    updateApplyState(res);
     if (d.sub) {
-      d.sub.textContent = res.missing.length
-        ? `还需标注：${res.missing.join('、')}`
-        : '关键参数已识别，可应用并返回求解';
+      d.sub.textContent = mode === 'drawing'
+        ? '工程图使用右侧参数草稿实时生成；不会触发模拟，也不会自动修改主输入'
+        : res.missing.length
+          ? `还需标注：${res.missing.join('、')}`
+          : '参数与草图已双向同步；可应用数值，或保留草稿稍后继续';
     }
     d._last = res;
+  }
+
+  function applyCurrent(stay) {
+    if (d.paramsPanel?.querySelector('.invalid')
+        || d.tp?.classList.contains('invalid')
+        || d.bypassR?.classList.contains('invalid')) {
+      if (d.applyHint) d.applyHint.textContent = '有非法数值未修正，不能应用到模拟输入。';
+      return;
+    }
+    const res = currentRecognized();
+    if (res.missing.length || res.issues.length) {
+      refresh();
+      return;
+    }
+    const params = Object.assign({}, paramDraft);
+    for (const [key, value] of Object.entries(res.params || {})) {
+      if (finiteNumber(params[key]) === null && finiteNumber(value) !== null) {
+        params[key] = value;
+      }
+    }
+    if (finiteNumber(paramDraft.bypass_n) !== null
+        && finiteNumber(res.params.bypass_n) !== null) {
+      params.bypass_n = Math.max(0, Math.round(Number(paramDraft.bypass_n)));
+    }
+    params.n_ports = Math.max(1, Math.round(finiteNumber(params.n_ports) || 6));
+    params.bypass_n = Math.max(0, Math.round(finiteNumber(params.bypass_n) || 0));
+    if (options.onApply) options.onApply(params, getDraft());
+    options.piston = Object.assign({}, options.piston || {}, params);
+    dirty = false;
+    notifySnap = null;
+    notifyDraftChange();
+    updateDraftBadge();
+    if (d.applyHint) {
+      d.applyHint.textContent = '已写入模拟输入，但没有启动计算。返回主界面后点击“运行”即可计算。';
+    }
+    if (!stay) close();
+    else refresh();
   }
 
   function open(opt) {
@@ -1064,26 +1704,25 @@
     undoStack = [];
     redoStack = [];
     mode = 'sketch';
+    paramDraft = {};
+    drawingDraft = {
+      t_piston_mm: finiteNumber(options.tPistonMm) ?? 12,
+      bypass_r_mm: finiteNumber(options.piston?.bypass_r_mm)
+        ?? ((finiteNumber(options.piston?.clamp_diameter_mm) || 18) / 2
+          + (finiteNumber(options.piston?.port_radius_mm) || 16)) / 2,
+    };
+    dirty = false;
+    notifySnap = null;
+    drag = null;
     d.overlay.classList.remove('hidden');
     d.overlay.setAttribute('aria-hidden', 'false');
-    if (d.n && options.piston) {
-      d.n.value = Math.round(options.piston.n_ports || 6);
-    }
-    if (d.deck && options.piston && options.piston.deck_height_mm != null) {
-      d.deck.value = options.piston.deck_height_mm;
-    }
     d.toolbar.querySelectorAll('[data-tool]').forEach((b) => {
       b.classList.toggle('active', b.dataset.tool === 'select');
     });
-    if (d.tp) d.tp.value = options.tPistonMm != null ? options.tPistonMm : 12;
-    if (d.bypassR && options.piston) {
-      const p = options.piston;
-      const mid = ((Number(p.clamp_diameter_mm) || 18) / 2 +
-                   (Number(p.port_radius_mm) || 16)) / 2;
-      d.bypassR.value = Number(mid.toFixed(2));
-    }
-    setDesignMode('sketch');
     attach();
+    if (!loadDraft(options.draft)) shapesFromCurrent();
+    updateDraftBadge();
+    setDesignMode('sketch');
     requestAnimationFrame(() => {
       sizeCanvas();
       fitView();
@@ -1092,12 +1731,13 @@
   }
 
   function close() {
+    notifyDraftChange();
     active = false;
     if (d) {
       d.overlay.classList.add('hidden');
       d.overlay.setAttribute('aria-hidden', 'true');
     }
-    if (options.onClose) options.onClose();
+    if (options.onClose) options.onClose(getDraft());
   }
 
   function attach() {
@@ -1121,12 +1761,23 @@
     if (d.clear) d.clear.addEventListener('click', () => {
       pushUndo();
       shapes = []; selectedId = null; draft = null; baseline = null;
+      paramDraft = {
+        n_ports: Math.max(1, Math.round(finiteNumber(d.n?.value) || 6)),
+        deck_height_mm: Math.max(0, finiteNumber(d.deck?.value) ?? 0.10),
+      };
+      dirty = true;
+      syncDrawingInputs();
       refresh();
+      notifyDraftChange();
     });
     if (d.demo) d.demo.addEventListener('click', () => {
       pushUndo();
       shapes = demoShapes(); selectedId = null; draft = null; baseline = null;
+      paramDraft = {};
+      dirty = true;
+      syncParamsFromGeometry();
       fitView(); refresh();
+      notifyDraftChange();
     });
     if (d.fromCurrent) d.fromCurrent.addEventListener('click', shapesFromCurrent);
     if (d.tabSketch) d.tabSketch.addEventListener('click', () => setDesignMode('sketch'));
@@ -1137,24 +1788,54 @@
     if (d.zoomOut) d.zoomOut.addEventListener('click', () => zoomBy(1 / 1.2));
     if (d.exportSvg) d.exportSvg.addEventListener('click', exportSVG);
     if (d.exportPng) d.exportPng.addEventListener('click', exportPNG);
-    if (d.tp) d.tp.addEventListener('input', () => { if (mode === 'drawing') draw(); });
-    if (d.bypassR) d.bypassR.addEventListener('input', () => { if (mode === 'drawing') draw(); });
-    if (d.n) d.n.addEventListener('input', refresh);
-    if (d.deck) d.deck.addEventListener('input', refresh);
-    if (d.apply) {
-      d.apply.addEventListener('click', () => {
-        const res = currentRecognized();
-        if (res.missing.length || res.issues.length) return;
-        const params = res.params;
-        if (options.onApply) options.onApply(params);
-        close();
+    if (d.tp) {
+      d.tp.addEventListener('input', () => {
+        const value = finiteNumber(d.tp.value);
+        if (!(value >= 2)) { d.tp.classList.add('invalid'); return; }
+        d.tp.classList.remove('invalid');
+        drawingDraft.t_piston_mm = value;
+        dirty = true;
+        updateDraftBadge();
+        if (mode === 'drawing') draw();
+        notifyDraftChange();
       });
+      d.tp.addEventListener('change', refresh);
     }
+    if (d.bypassR) {
+      d.bypassR.addEventListener('input', () => {
+        const value = finiteNumber(d.bypassR.value);
+        if (!(value >= 0)) { d.bypassR.classList.add('invalid'); return; }
+        d.bypassR.classList.remove('invalid');
+        drawingDraft.bypass_r_mm = value;
+        if (finiteNumber(paramDraft.bypass_d_mm) > 0) {
+          setParameterValue('bypass_d_mm', paramDraft.bypass_d_mm);
+        }
+        dirty = true;
+        updateDraftBadge();
+        draw();
+        notifyDraftChange();
+      });
+      d.bypassR.addEventListener('change', refresh);
+    }
+    if (d.n) {
+      d.n.addEventListener('input', () => setParameterValue('n_ports', d.n.value, d.n));
+      d.n.addEventListener('change', refresh);
+    }
+    if (d.deck) {
+      d.deck.addEventListener('input', () => setParameterValue(
+        'deck_height_mm', d.deck.value, d.deck));
+      d.deck.addEventListener('change', refresh);
+    }
+    if (d.apply) d.apply.addEventListener('click', () => applyCurrent(false));
+    if (d.applyStay) d.applyStay.addEventListener('click', () => applyCurrent(true));
   }
 
-  const api = { ROLES, ROLE_MAP, extractParams, demoShapes, windowGeometry,
-                shapeCentroid, shapeRadialRange, shapeAngularSpan, open, close, snap,
-                shapesFromPiston, setDesignMode, buildCurrentDrawing };
+  const api = {
+    ROLES, ROLE_MAP, PARAM_FIELDS, extractParams, demoShapes, windowGeometry,
+    applyPistonParamsToShapes, shapeCentroid, shapeRadialRange, shapeAngularSpan,
+    shapeBounds, translateShape, windowPolygon, open, close, snap,
+    shapesFromPiston, setDesignMode, buildCurrentDrawing, getDraft,
+  };
   if (typeof module !== 'undefined' && module.exports) {
     module.exports = api;
   } else {

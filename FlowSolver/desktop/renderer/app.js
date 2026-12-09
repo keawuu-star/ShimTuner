@@ -27,6 +27,10 @@ const state = {
   autoRun: true,
   timer: null,
   started: 0,
+  resultStale: false,
+  design: {
+    draft: null,
+  },
   project: {
     path: null,
     createdAt: null,
@@ -64,6 +68,12 @@ window.__shimtunerState = () => ({
   backend: state.baseUrl,
   headline: state.last ? state.last.headline : null,
   elapsedMs: state.last ? state.last.elapsed_ms : null,
+  resultStale: state.resultStale,
+  running: state.running,
+  designDraft: state.design.draft ? {
+    shapes: state.design.draft.sketch?.shapes?.length || 0,
+    dirty: Boolean(state.design.draft.dirty),
+  } : null,
   kpis: state.last && state.last.report
     ? state.last.report.kpis.map((k) => k.value) : [],
   optimizeJob: state.optimize.jobId,
@@ -269,6 +279,7 @@ function wireUi() {
         state.autoRun = el.checked;
         return;
       }
+      if (el.closest?.('#designOverlay') || el.closest?.('#modelLabOverlay')) return;
       if (el.id === 'importFile') return;
       if (el.id && el.id.startsWith('proj')) return;
       if (el.closest?.('#optTargetRows')) return;
@@ -288,6 +299,10 @@ function wireUi() {
     });
   });
   $('runBtn').addEventListener('click', () => runAnalysis(true));
+  $('staleRunBtn')?.addEventListener('click', () => {
+    hideError();
+    runAnalysis(true);
+  });
   $('restartBackendBtn').addEventListener('click', restartBackend);
   $('copyBtn').addEventListener('click', copyReport);
   $('importBtn').addEventListener('click', () => $('importFile').click());
@@ -305,9 +320,15 @@ function wireUi() {
       layers: state.layers.map((l) => ({
         d_in_mm: Number(l.din), d_out_mm: Number(l.dout), t_mm: Number(l.t),
       })),
+      draft: state.design.draft,
+      onDraftChange: (draft) => {
+        state.design.draft = clone(draft);
+      },
       onApply: (params) => {
+        const before = JSON.stringify(pistonInput());
         applyPistonParams(params);
-        if (state.autoRun) scheduleRun();
+        const changed = before !== JSON.stringify(pistonInput());
+        if (changed) markResultsStale('阀体设计参数');
       },
     });
   });
@@ -333,6 +354,8 @@ function wireUi() {
   $('retryBtn').addEventListener('click', () => { hideError(); runAnalysis(true); });
   document.addEventListener('keydown', (ev) => {
     if ((ev.ctrlKey || ev.metaKey) && ev.key === 'Enter') {
+      if (!$('designOverlay')?.classList.contains('hidden')
+          || !$('modelLabOverlay')?.classList.contains('hidden')) return;
       ev.preventDefault();
       runAnalysis(true);
     }
@@ -431,6 +454,52 @@ function applyPistonParams(p) {
     $('pBypN').value = p.bypass_n;
   }
   invalidateOptimizeForModelChange();
+}
+
+function markResultsStale(source) {
+  if (!state.last) return;
+  state.resultStale = true;
+  const notice = $('staleNotice');
+  if (notice) {
+    const label = notice.querySelector('span');
+    if (label) {
+      label.textContent = `${source || '输入参数'}已更新，当前结果仍对应旧输入。`;
+    }
+    notice.classList.remove('hidden');
+  }
+  if ($('elapsedBadge')) $('elapsedBadge').textContent = '待重新计算';
+}
+
+function clearResultStale() {
+  state.resultStale = false;
+  $('staleNotice')?.classList.add('hidden');
+}
+
+function normalizeDesignDraft(raw) {
+  if (!raw || typeof raw !== 'object') return null;
+  let draft;
+  try {
+    draft = clone(raw);
+  } catch (err) {
+    return null;
+  }
+  const shapes = draft.sketch?.shapes ?? draft.shapes;
+  if (!Array.isArray(shapes)) return null;
+  return {
+    ...draft,
+    version: Number(draft.version) || 1,
+    sketch: {
+      ...(draft.sketch || {}),
+      shapes,
+      nextId: Number(draft.sketch?.nextId) || Math.max(
+        1, ...shapes.map((s) => Number(s.id) || 0)) + 1,
+    },
+    piston: draft.piston && typeof draft.piston === 'object'
+      ? draft.piston : {},
+    drawing: draft.drawing && typeof draft.drawing === 'object'
+      ? draft.drawing : {},
+    dirty: Boolean(draft.dirty),
+  };
 }
 
 function fluidInput() {
@@ -608,11 +677,13 @@ async function runAnalysis(force) {
   const path = state.mode === 'single' ? '/api/analyze'
     : state.mode === 'curve' ? '/api/fv-curve'
       : state.mode === 'rod' ? '/api/rod-curve' : '/api/iterate';
+  const requestBody = collect();
+  const requestSignature = JSON.stringify(requestBody);
   try {
     const res = await fetch(`${state.baseUrl}${path}`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(collect()),
+      body: JSON.stringify(requestBody),
     });
     const payload = await res.json().catch(() => ({}));
     if (!res.ok) throw new Error(payload.detail || `HTTP ${res.status}`);
@@ -620,6 +691,9 @@ async function runAnalysis(force) {
     hideError();
     render(payload);
     state.ready = true;
+    if (JSON.stringify(collect()) !== requestSignature) {
+      markResultsStale('求解期间参数');
+    }
   } catch (err) {
     state.error = err.message || String(err);
     showError(state.error);
@@ -636,6 +710,7 @@ async function runAnalysis(force) {
 /* ------------------------------------------------------------------ */
 function render(res) {
   state.last = res;
+  clearResultStale();
   $('headline').textContent = res.headline;
   $('subline').textContent = `${res.solver_label} · 后端 ${state.baseUrl}`;
   $('elapsedBadge').textContent = `${res.elapsed_ms.toFixed(0)} ms`;
@@ -1635,6 +1710,7 @@ function exportCase() {
     schema: 'shimtuner-flow-case/1',
     mode: state.mode,
     input: collect(),
+    design: clone(state.design.draft || null),
     summary: state.last ? {
       headline: state.last.headline,
       kpis: state.last.report.kpis,
@@ -1661,6 +1737,7 @@ function importCaseFile(event) {
     try {
       const data = JSON.parse(reader.result);
       if (data.mode) setMode(data.mode, false);
+      state.design.draft = normalizeDesignDraft(data.design);
       applyCase(data.input || data);
       hideError();
       runAnalysis(true);
@@ -2017,6 +2094,7 @@ function projectPayload() {
       mode: state.mode,
       valve_type: rodValveValue(),
       input: collect(),
+      design: clone(state.design.draft || null),
       summary: state.last ? {
         headline: state.last.headline,
         kpis: state.last.report.kpis,
@@ -2032,6 +2110,8 @@ function applyProject(data, filePath) {
   const caseData = data.case || {};
   const input = caseData.input || data.input || {};
   if (data.schema === CASE_SCHEMA || (!data.project && data.input)) {
+    state.design.draft = normalizeDesignDraft(
+      caseData.design || data.design || data.valve_design);
     applyCase(input);
     if (data.mode) setMode(data.mode, false);
     if (data.valve_type) setRodValve(data.valve_type);
@@ -2093,6 +2173,8 @@ function applyProject(data, filePath) {
   }
 
   if (caseData.mode) setMode(caseData.mode, false);
+  state.design.draft = normalizeDesignDraft(
+    caseData.design || data.design || data.valve_design);
   setRodValve(proj.valve_type || caseData.valve_type
     || (input.curve && input.curve.valve_type) || rodValveValue());
   applyCase(input);
@@ -2120,6 +2202,9 @@ function newProject() {
   state.optimize.selectedId = null;
   state.optimize.jobId = null;
   state.optimize.modelSignature = null;
+  state.design.draft = null;
+  state.resultStale = false;
+  clearResultStale();
   state.last = null;
   renderTargetRows();
   $('projName').value = '';
@@ -2235,6 +2320,16 @@ window.__shimtunerProject = {
   apply: applyProject,
   meta: projectMeta,
   schemes: () => clone(schemes()),
+};
+
+window.__shimtunerDesign = {
+  draft: () => clone(state.design.draft || null),
+  setDraft(raw) {
+    state.design.draft = normalizeDesignDraft(raw);
+    return state.design.draft;
+  },
+  open: () => $('designBtn').click(),
+  input: pistonInput,
 };
 
 window.__shimtunerOptimize = {

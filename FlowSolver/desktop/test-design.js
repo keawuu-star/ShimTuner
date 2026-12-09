@@ -75,6 +75,56 @@ const roles = gen.map((s) => s.role);
 for (const r of ['piston_outer', 'rod', 'clamp', 'shim_outer', 'window']) {
   assert.ok(roles.includes(r), `生成草图应含角色 ${r}`);
 }
+near(V.windowGeometry(gen.find((s) => s.role === 'window')).width,
+  8, 1e-9, '周向弧长参数→草图→识别应无漂移');
+
+// 8) 参数 → 草图：只更新变更项，并保持窗口矩形与数值一致
+const edited = V.applyPistonParamsToShapes(gen, {
+  ...res.params,
+  d_piston_mm: 48,
+  shim_outer_diameter_mm: 44,
+  port_radius_mm: 17,
+  port_width_mm: 10,
+  port_radial_mm: 5,
+  bypass_d_mm: 2.5,
+}, { onlyKey: 'port_width_mm', nextId: 99, bypassR: 17 });
+const editedWindow = V.windowGeometry(
+  edited.shapes.find((s) => s.role === 'window'));
+near(editedWindow.r_port, 17, 1e-9, '参数编辑更新窗口中心半径');
+near(editedWindow.radial, 5, 1e-9, '参数编辑更新窗口径向宽度');
+near(editedWindow.width, 10, 1e-9, '参数编辑更新窗口周向弧长');
+
+const circleEdit = V.applyPistonParamsToShapes(edited.shapes, {
+  ...res.params,
+  d_piston_mm: 48,
+  port_width_mm: 20,
+}, { onlyKey: 'd_piston_mm' });
+assert.strictEqual(
+  circleEdit.shapes.find((s) => s.role === 'piston_outer').r, 24,
+  '活塞直径应直接更新草图半径');
+assert.strictEqual(
+  circleEdit.shapes.filter((s) => s.role === 'shim_outer').length, 1,
+  '未变更图元不应被重复创建');
+near(V.windowGeometry(
+  circleEdit.shapes.find((s) => s.role === 'window')).width, 10, 1e-9,
+  '只修改活塞直径时不应改写窗口宽度');
+
+const bypassEdit = V.applyPistonParamsToShapes(circleEdit.shapes, {
+  ...res.params,
+  bypass_d_mm: 2.5,
+}, { onlyKey: 'bypass_d_mm', nextId: circleEdit.nextId, bypassR: 17 });
+const bypassShape = bypassEdit.shapes.find((s) => s.role === 'bypass');
+assert.ok(bypassShape, '设置常通孔直径后应创建常通孔');
+near(bypassShape.r, 1.25, 1e-9, '常通孔半径');
+near(Math.hypot(bypassShape.cx, bypassShape.cy), 17, 1e-9, '常通孔中心半径');
+
+const box = V.shapeBounds(gen.find((s) => s.role === 'window'));
+assert.ok(box.x1 > box.x0 && box.y1 > box.y0, '图元包围盒有效');
+const moved = V.translateShape(
+  JSON.parse(JSON.stringify(gen.find((s) => s.role === 'window'))), 2, -1);
+const movedCenter = V.shapeCentroid(moved);
+near(movedCenter.x, 18, 1e-9, '拖动后窗口中心 X');
+near(movedCenter.y, -1, 1e-9, '拖动后窗口中心 Y');
 
 // 8) 工程图构建（纯几何）
 const Drawing = require('./renderer/valve-drawing.js');

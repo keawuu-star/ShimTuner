@@ -354,6 +354,10 @@
         <p class="eyebrow">STEADY CHANNEL · FLOW–PRESSURE</p>
         <h1 id="headline">准备求解…</h1>
         <p class="subline" id="subline">加载求解器配置</p>
+        <div class="stale-note hidden" id="staleNotice">
+          <span>参数已更新，当前结果仍对应旧输入。</span>
+          <button class="btn ghost tiny" id="staleRunBtn" type="button">立即重新计算</button>
+        </div>
       </div>
       <div class="topbar-actions">
         <span class="elapsed" id="elapsedBadge">—</span>
@@ -488,6 +492,10 @@
       <p class="eyebrow">VALVE BODY · SKETCH &amp; ANNOTATE</p>
       <h1>阀体设计模式</h1>
       <p class="design-sub" id="designSub">绘制轮廓并标注角色，自动识别活塞/窗口/夹持/阀片关键参数</p>
+      <div class="design-context">
+        <span class="design-draft-badge" id="designDraftBadge">正在载入参数草稿…</span>
+        <span>草图中的修改只保存在本页，不会自动触发模拟计算</span>
+      </div>
     </div>
     <div class="design-head-actions">
       <div class="design-tabs" role="tablist">
@@ -497,7 +505,7 @@
       <button class="btn ghost small" id="designFromCurrent" type="button">从当前参数</button>
       <button class="btn ghost small" id="designDemo" type="button">载入示例</button>
       <button class="btn ghost small" id="designClear" type="button">清空</button>
-      <button class="btn ghost small" id="designClose" type="button">返回求解</button>
+      <button class="btn ghost small" id="designClose" type="button">保留草稿并返回</button>
     </div>
   </header>
 
@@ -523,25 +531,27 @@
 
     <aside class="design-side">
       <section class="panel" id="designAnnotatePanel">
-        <div class="panel-head"><h2>标注</h2><span class="panel-hint">选中图元后指定角色</span></div>
+        <div class="panel-head"><h2>标注与几何</h2><span class="panel-hint">拖动可移动或改径</span></div>
         <div id="designSelected" class="design-selected">
           <p class="design-empty">未选中图元。</p>
         </div>
       </section>
 
       <section class="panel" id="designParamsPanel">
-        <div class="panel-head"><h2>识别参数</h2><span class="panel-hint">mm</span></div>
+        <div class="panel-head"><h2>参数草稿</h2><span class="panel-hint">草图 ↔ 参数双向同步</span></div>
+        <p class="fem-hint design-param-hint">数值可直接修改；草图与工程图会实时更新，模拟输入仅在显式应用时改变。</p>
         <table class="design-params" id="designParams"></table>
-        <div class="design-inputs">
-          <label class="field"><span>窗口个数 N</span>
-            <input id="designN" type="number" min="1" step="1" value="6"></label>
-          <label class="field"><span>初始间隙 h_deck</span>
-            <input id="designDeck" type="number" min="0.001" step="0.01" value="0.10"></label>
+        <input id="designN" type="hidden" value="6">
+        <input id="designDeck" type="hidden" value="0.10">
+        <div class="design-apply-actions">
+          <button class="btn primary design-apply" id="designApply" type="button" disabled>
+            应用到模拟参数并返回
+          </button>
+          <button class="btn ghost design-apply" id="designApplyStay" type="button" disabled>
+            应用后继续编辑
+          </button>
         </div>
-        <button class="btn primary design-apply" id="designApply" type="button" disabled>
-          应用参数并返回
-        </button>
-        <p class="fem-hint">初始间隙不是几何量，需手动输入；常通孔数量请在求解页确认。</p>
+        <p class="fem-hint" id="designApplyHint">应用后不会自动计算；返回主界面后由你决定何时运行。</p>
       </section>
 
       <section class="panel" id="designGuidePanel">
